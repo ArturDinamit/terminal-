@@ -7,7 +7,6 @@
 body{margin:0;background:#050b16;display:flex;justify-content:center;padding:14px}
 .t{background:linear-gradient(180deg,#12233d,#0a1626);width:100%;max-width:400px;border:1px solid #22385a;border-radius:28px;padding:20px;color:#fff;min-height:92vh;position:relative;overflow:hidden}
 .top{display:flex;justify-content:space-between;align-items:center}
-.gear{width:52px;height:52px;border:0;border-radius:16px;background:#1d2f4a;color:#fff;font-size:26px}
 .title{letter-spacing:3px;color:#c7d3e6;font-size:15px}.online{color:#4ade80;font-size:13px}
 .demo{background:#c92f42;border-radius:14px;text-align:center;padding:14px;letter-spacing:5px;font-weight:bold;margin:18px 0 22px}
 h1{margin:0;font-size:34px}h3{margin:22px 0 6px}.sub{color:#93a5bf;margin:8px 0 20px}
@@ -26,6 +25,7 @@ h1{margin:0;font-size:34px}h3{margin:22px 0 6px}.sub{color:#93a5bf;margin:8px 0 
 .printer.on{color:#4ade80;border-color:#16a34a}.hidden{display:none}
 input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;background:#0b1a2e;color:#fff;font-size:18px;margin:10px 0}
 .small{width:100%;padding:15px;border:0;border-radius:14px;margin-top:10px;font-size:15px}
+.bigbtn{width:100%;padding:24px;border:0;border-radius:18px;margin-top:14px;font-size:19px;font-weight:bold}
 .blue{background:#2f7df6;color:#fff}.gray{background:#1a2c47;color:#fff}
 .red{background:#c92f42;color:#fff}.green{background:#16a34a;color:#fff}
 .row{display:flex;justify-content:space-between;align-items:center;background:#1a2c47;padding:12px 16px;border-radius:14px;margin-top:10px}
@@ -52,7 +52,7 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .rings{font-size:44px;color:#4ade80;animation:p 1s infinite}
 </style></head><body>
 <div class="t">
-<div class="top"><button class="gear" onclick="openGate('settings')">⚙</button>
+<div class="top"><div></div>
 <div class="title">NFC TERMINAL</div><div class="online">● ONLINE</div></div>
 <div class="demo">DEMO</div>
 <div id="mainView">
@@ -66,6 +66,14 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <div class="pad" id="pad"></div>
 <button class="pay" onclick="pay()">PRZEJDŹ DO PŁATNOŚCI →</button>
 <button class="printer" id="printerBtn" onclick="connectPrinter()">🖨 POŁĄCZ DRUKARKĘ</button>
+</div>
+<div id="staffView" class="hidden">
+<div class="lock">👤</div>
+<h1 style="text-align:center">Menu pracownika</h1>
+<div class="sub" style="text-align:center">Witaj! Co chcesz zrobić?</div>
+<button class="bigbtn blue" onclick="showSettings()">⚙ USTAWIENIA</button>
+<button class="bigbtn red" onclick="staffClear()">🗑 WYCZYŚĆ KOSZYK</button>
+<button class="bigbtn gray" onclick="showMain()">← WRÓĆ</button>
 </div>
 <div id="cardView" class="hidden cardmenu">
 <h1>Przyłóż kartę</h1>
@@ -186,12 +194,16 @@ else if(enteredPin.length<4)enteredPin+=k;draw();
 if(enteredPin.length===4)setTimeout(confirmPin,250)}
 function clearAll(){cents=0;cart=[];enteredPin="";mode="amount";
 $("status").textContent="";showMain();draw()}
-function hideAll(){["mainView","cardView","pinView","gateView","settingsView"].forEach(function(id){
+function staffClear(){cents=0;cart=[];mode="amount";showMain();sOk();
+$("status").textContent="✓ Koszyk wyczyszczony"}
+function hideAll(){["mainView","staffView","cardView","pinView","gateView","settingsView"].forEach(function(id){
 $(id).classList.add("hidden")})}
 function showMain(){hideAll();$("mainView").classList.remove("hidden");draw()}
+function showStaff(){hideAll();$("staffView").classList.remove("hidden");sCard();
+if(navigator.vibrate)navigator.vibrate(80)}
 function openCard(){mode="card";hideAll();
 $("cardView").classList.remove("hidden");
-$("cardStatus").textContent="Czekam na kartę...";draw();scanCard()}
+$("cardStatus").textContent="Czekam na kartę...";draw()}
 function cancelCard(){sErr();mode="amount";showMain();
 $("status").textContent="✗ Płatność anulowana"}
 function openPin(){mode="pin";enteredPin="";hideAll();
@@ -215,12 +227,25 @@ if(writeChar)printReceipt(sum,items)}
 function cardAccepted(){if(mode!=="card")return;mode="processing";sCard();
 $("cardStatus").textContent="✓ Karta odczytana";
 if(cents>10000)setTimeout(openPin,500);else setTimeout(approve,450)}
-function scanCard(){if(!("NDEFReader" in window))return;
-var r=new NDEFReader();r.scan().then(function(){
-r.onreading=function(){cardAccepted()}}).catch(function(){})}
 function pay(){if(cents<=0){
 $("status").textContent=kasaOn?"Wybierz produkt":"Najpierw wpisz kwotę";sErr();return}
 openCard()}
+var nfcStarted=false;
+function onNfc(id){
+if(mode==="card"){cardAccepted();return}
+if(!$("gateView").classList.contains("hidden")){checkBrelok(id);return}
+if(!$("mainView").classList.contains("hidden")){
+if(!mainBrelok){mainBrelok=id;localStorage.setItem("mainBrelok",id);showStaff();return}
+if(id===mainBrelok)showStaff();
+else{$("status").textContent="✗ Ten brelok nie pasuje";sErr()}}}
+function startNfc(){if(nfcStarted||!("NDEFReader" in window))return;
+nfcStarted=true;var r=new NDEFReader();
+r.scan().then(function(){
+r.onreading=function(e){onNfc(e.serialNumber||"NFC")};
+r.onreadingerror=function(){onNfc("NFC-ERR")}
+}).catch(function(){nfcStarted=false})}
+document.addEventListener("pointerdown",startNfc);
+window.addEventListener("load",startNfc);
 async function connectPrinter(){var btn=$("printerBtn");
 try{btn.textContent="🖨 ŁĄCZENIE...";
 var dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,
@@ -292,13 +317,10 @@ setTimeout(gateSuccess,700);return}
 if(id===mainBrelok){st.textContent="✓ Dostęp przyznany";sCard();
 setTimeout(gateSuccess,500)}
 else{st.textContent="✗ Ten brelok nie pasuje";sErr()}}
-function scanBrelok(){var st=$("gateStatus");
-if(!("NDEFReader" in window)){st.textContent="Telefon nie czyta NFC. Użyj DEMO.";return}
-st.textContent="Czekam na brelok...";var r=new NDEFReader();
-r.scan().then(function(){r.onreading=function(e){
-checkBrelok(e.serialNumber||"NFC")}}).catch(function(){st.textContent="Błąd NFC"})}
+function scanBrelok(){startNfc();
+$("gateStatus").textContent="Czekam na brelok..."}
 function resetBrelok(){mainBrelok="";localStorage.removeItem("mainBrelok");
-alert("Główny brelok usunięty.");openGate("settings")}
+alert("Główny brelok usunięty. Przyłóż nowy na głównym ekranie.");showMain()}
 function savePins(){localStorage.setItem("pins",JSON.stringify(pins))}
 function showSettings(){hideAll();$("settingsView").classList.remove("hidden");renderSettings()}
 function renderSettings(){var t=$("kasaToggle");

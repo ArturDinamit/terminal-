@@ -369,47 +369,49 @@ async function printReceipt(sumText){
   c.fillStyle = "black";
   c.textAlign = "center";
 
-  c.font = "bold 44px Arial";
-  c.fillText("DEMO", 192, 55);
-  c.font = "bold 34px Arial";
-  c.fillText("PARAGON", 192, 105);
-  c.font = "24px Arial";
-  c.fillText(new Date().toLocaleString("pl-PL"), 192, 150);
+  c.font = "bold 48px Arial";
+  c.fillText("DEMO", 192, 58);
+  c.font = "bold 38px Arial";
+  c.fillText("PARAGON", 192, 110);
+  c.font = "bold 25px Arial";
+  c.fillText(new Date().toLocaleString("pl-PL"), 192, 152);
 
-  c.fillRect(20, 175, 344, 3);
+  c.fillRect(15, 175, 354, 5);
 
-  c.font = "28px Arial";
-  c.fillText("Płatność NFC", 192, 225);
-  c.font = "bold 52px Arial";
-  c.fillText(sumText + " PLN", 192, 290);
+  c.font = "bold 30px Arial";
+  c.fillText("Płatność NFC", 192, 228);
+  c.font = "bold 56px Arial";
+  c.fillText(sumText + " PLN", 192, 295);
 
-  c.fillRect(20, 320, 344, 3);
+  c.fillRect(15, 322, 354, 5);
 
-  c.font = "bold 34px Arial";
-  c.fillText("Dziękujemy!", 192, 380);
-  c.font = "22px Arial";
-  c.fillText("NFC TERMINAL DEMO", 192, 420);
+  c.font = "bold 38px Arial";
+  c.fillText("Dziękujemy!", 192, 385);
+  c.font = "bold 23px Arial";
+  c.fillText("NFC TERMINAL DEMO", 192, 425);
 
   const img = c.getImageData(0, 0, 384, 460).data;
 
   await sendPrinter(printerCommand(0xa3, [0]));
+  await sendPrinter(printerCommand(0xbd, [20]));       // wolniej = ciemniej
   await sendPrinter(printerCommand(0xa4, [0x32]));
-  await sendPrinter(printerCommand(0xaf, [0x00, 0x5d])); // energia 24000
+  await sendPrinter(printerCommand(0xaf, [0xff, 0x7f])); // maks. energia
   await sendPrinter(printerCommand(0xbe, [1]));
-  await sleep(50);
+  await sleep(100);
 
   for(let y = 0; y < 460; y++){
    const row = new Uint8Array(48);
    for(let x = 0; x < 384; x++){
     const i = (y * 384 + x) * 4;
-    const dark = img[i] < 128;
-    if(dark) row[x >> 3] |= 0x80 >> (x & 7);
+    const dark = img[i] < 200;
+    const mx = 383 - x; // poprawka lustra
+    if(dark) row[mx >> 3] |= 0x80 >> (mx & 7);
    }
    await sendPrinter(printerCommand(0xa2, row));
-   await sleep(8);
+   await sleep(18);
   }
 
-  await sendPrinter(printerCommand(0xa1, [120, 0])); // wysuń papier
+  await sendPrinter(printerCommand(0xa1, [120, 0]));
   await sendPrinter(printerCommand(0xa3, [0]));
  }catch(error){
   console.error("Błąd drukowania", error);

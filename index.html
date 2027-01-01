@@ -327,4 +327,39 @@ if(gatePurpose==="clear"){cents=0;cart=[];mode="amount";showMain();
 $("status").textContent="✓ Koszyk wyczyszczony"}
 else if(gatePurpose==="assistant"){showMain();
 $("status").textContent="✓ Zweryfikowano. Możesz kontynuować."}
-else showSettings()}
+else showSettings()}function checkBrelok(id){var st=$("gateStatus");
+if(!mainBrelok){mainBrelok=id;localStorage.setItem("mainBrelok",id);
+st.textContent="✓ Zapisano jako główny brelok";sOk();
+setTimeout(gateSuccess,700);return}
+if(id===mainBrelok){st.textContent="✓ Dostęp przyznany";sCard();
+setTimeout(gateSuccess,500)}
+else{st.textContent="✗ Ten brelok nie pasuje";sErr()}}
+function scanBrelok(){startNfc();
+$("gateStatus").textContent="Czekam na brelok..."}
+function resetBrelok(){mainBrelok="";localStorage.removeItem("mainBrelok");
+alert("Główny brelok usunięty. Przyłóż nowy na głównym ekranie.");showMain()}
+function savePins(){localStorage.setItem("pins",JSON.stringify(pins))}
+function showSettings(){hideAll();$("settingsView").classList.remove("hidden");renderSettings()}
+function renderSettings(){var t=$("kasaToggle");
+t.textContent=kasaOn?"🛒 KASA: WŁĄCZONA ✓":"🛒 KASA: WYŁĄCZONA";
+t.className=kasaOn?"small green":"small gray";
+$("productList").innerHTML="";
+products.forEach(function(p,i){var r=document.createElement("div");r.className="row";
+r.innerHTML="<span>"+p.name+" - "+fmt(p.price)+" PLN</span>";
+var d=document.createElement("button");d.textContent="Usuń";
+d.onclick=function(){products.splice(i,1);saveProducts();renderSettings();renderProducts()};
+r.appendChild(d);$("productList").appendChild(r)});
+$("pinList").innerHTML="";
+pins.forEach(function(p){var r=document.createElement("div");r.className="row";
+r.innerHTML="<span>PIN: "+p+"</span>";
+var d=document.createElement("button");d.textContent="Usuń";
+d.onclick=function(){deletePin(p)};r.appendChild(d);$("pinList").appendChild(r)})}
+function addPin(){var v=$("newPin").value.trim();
+if(!/^\d{4}$/.test(v)){alert("PIN musi mieć 4 cyfry!");return}
+if(pins.indexOf(v)!==-1){alert("Taki PIN już istnieje!");return}
+pins.push(v);savePins();renderSettings();$("newPin").value=""}
+function deletePin(p){if(pins.length<=1){alert("Musi zostać co najmniej jeden PIN!");return}
+pins=pins.filter(function(x){return x!==p});savePins();renderSettings()}
+function resetPins(){pins=["1234"];savePins();renderSettings();alert("PIN-y zresetowane.")}
+renderProducts();draw();
+</script></body></html>

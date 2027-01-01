@@ -165,7 +165,7 @@ function draw(){
     document.getElementById("sub").textContent="Wprowadź kwotę do zapłaty";
     document.getElementById("boxLabel").textContent="KWOTA TRANSAKCJI";
     document.getElementById("payBtn").textContent="PRZEJDŹ DO PŁATNOŚCI →";
-  }else if(mode==="card"){
+  }else if(mode==="card"||mode==="processing"){
     document.getElementById("heading").textContent="Przyłóż kartę";
     document.getElementById("sub").textContent="Zbliż kartę lub brelok do telefonu";
     document.getElementById("boxLabel").textContent="CZEKAM NA KARTĘ...";
@@ -210,9 +210,11 @@ function cancelPin(){
   document.getElementById("status").textContent="✗ Transakcja anulowana";
 }
 function confirmPin(){
+  if(mode!=="pin")return;
   var st=document.getElementById("pinStatus");
   if(enteredPin.length<4){st.textContent="PIN ma 4 cyfry";soundError();return;}
   if(pins.indexOf(enteredPin)!==-1){
+    mode="processing";
     approve();
   }else{
     st.textContent="✗ Błędny PIN. Spróbuj ponownie.";
@@ -239,6 +241,7 @@ function approve(){
 }
 function cardAccepted(){
   if(mode!=="card")return;
+  mode="processing";
   soundCard();
   if(cents>10000){
     setTimeout(openPinWindow,400);

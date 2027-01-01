@@ -234,7 +234,26 @@ function checkPin(){
  else{ alert("Nieprawidłowy PIN!"); clearPin(); }
 }
 
+function playSuccessSound(){
+ try{
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  [880, 1320].forEach((freq, i) => {
+   const osc = ctx.createOscillator();
+   const gain = ctx.createGain();
+   osc.type = "sine";
+   osc.frequency.value = freq;
+   gain.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.15);
+   gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.14);
+   osc.connect(gain);
+   gain.connect(ctx.destination);
+   osc.start(ctx.currentTime + i * 0.15);
+   osc.stop(ctx.currentTime + i * 0.15 + 0.15);
+  });
+ }catch(e){}
+}
+
 function success(){
+ playSuccessSound();
  document.getElementById("resultIcon").textContent = "✓";
  document.getElementById("resultTitle").textContent = "Zakończono";
  document.getElementById("resultMessage").textContent =

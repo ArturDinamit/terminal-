@@ -19,15 +19,16 @@ h1{margin:0;font-size:34px}
 .boxlabel{color:#93a5bf;letter-spacing:2px;font-size:13px}
 .amount{font-size:38px;margin-top:14px}
 .amount span{color:#93a5bf;font-size:22px}
-.dots{font-size:30px;letter-spacing:10px;min-height:40px;margin-top:10px}
+.dots{font-size:34px;letter-spacing:14px;min-height:44px;margin-top:14px;color:#fff}
 .nfcicon{font-size:56px;margin-top:6px;animation:pulse 1s infinite}
-@keyframes pulse{0%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.15)}100%{opacity:1;transform:scale(1)}}
+@keyframes pulse{0%{opacity:.3;transform:scale(.95)}50%{opacity:1;transform:scale(1.08)}100%{opacity:.3;transform:scale(.95)}}
 .status{color:#4ade80;min-height:22px;margin-top:8px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .pad button{padding:22px 0;font-size:24px;border:1px solid #22385a;border-radius:16px;background:#1a2c47;color:#fff;cursor:pointer}
 .pad button:active{background:#2b4a73}
 .c{color:#7dd3fc}
 .pay{width:100%;padding:20px;border:0;border-radius:16px;background:#2f7df6;color:#fff;font-size:17px;font-weight:bold;margin-top:16px;cursor:pointer}
+.cancel{width:100%;padding:16px;border:1px solid #c92f42;border-radius:16px;background:transparent;color:#ff8fa0;font-size:15px;font-weight:bold;margin-top:12px;cursor:pointer}
 .printer{width:100%;padding:17px;border:1px solid #22385a;border-radius:16px;background:#12233d;color:#c7d3e6;font-size:15px;margin-top:12px;cursor:pointer}
 .printer.on{color:#4ade80;border-color:#16a34a}
 .hidden{display:none}
@@ -39,24 +40,20 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .pinrow{display:flex;justify-content:space-between;align-items:center;background:#1a2c47;padding:12px 16px;border-radius:14px;margin-top:10px}
 .pinrow button{background:#c92f42;color:#fff;border:0;border-radius:9px;padding:8px 14px;cursor:pointer}
 .nfc{font-size:70px;text-align:center;margin:26px 0}
-#successOverlay{position:absolute;inset:0;background:rgba(5,20,12,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:10;opacity:0;pointer-events:none;transition:opacity .3s}
-#successOverlay.show{opacity:1}
-.checkCircle{width:150px;height:150px;border-radius:50%;border:6px solid #22c55e;display:flex;align-items:center;justify-content:center;animation:pop .45s ease}
-@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
-.checkMark{font-size:90px;color:#22c55e;animation:draw .5s ease .15s both}
-@keyframes draw{from{opacity:0;transform:scale(.4) rotate(-20deg)}to{opacity:1;transform:scale(1) rotate(0)}}
-.successText{font-size:28px;font-weight:bold;margin-top:26px}
-.successSum{font-size:22px;color:#4ade80;margin-top:10px}
+.lock{font-size:54px;text-align:center;margin:10px 0}
+#successView{position:absolute;inset:0;background:linear-gradient(180deg,#0d2b1a,#071a10);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:10}
+#successView.hidden{display:none}
+.checkwrap{width:150px;height:150px}
+.checkwrap circle{fill:none;stroke:#4ade80;stroke-width:5;stroke-dasharray:440;stroke-dashoffset:440;animation:circle .6s ease forwards}
+.checkwrap path{fill:none;stroke:#4ade80;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:120;stroke-dashoffset:120;animation:tick .4s .45s ease forwards}
+@keyframes circle{to{stroke-dashoffset:0}}
+@keyframes tick{to{stroke-dashoffset:0}}
+.successtitle{font-size:30px;font-weight:bold;margin-top:24px}
+.successsum{font-size:24px;color:#4ade80;margin-top:10px}
 </style>
 </head>
 <body>
 <div class="terminal">
-  <div id="successOverlay">
-    <div class="checkCircle"><div class="checkMark">✓</div></div>
-    <div class="successText">Transakcja zaakceptowana</div>
-    <div class="successSum" id="successSum"></div>
-  </div>
-
   <div class="top">
     <button class="gear" onclick="openGate()">⚙</button>
     <div class="title">NFC TERMINAL</div>
@@ -71,12 +68,26 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
       <div class="boxlabel" id="boxLabel">KWOTA TRANSAKCJI</div>
       <div class="amount" id="amount">0.00 <span>PLN</span></div>
       <div class="nfcicon hidden" id="nfcIcon">📶</div>
-      <div class="dots" id="dots"></div>
       <div class="status" id="status"></div>
     </div>
     <div class="pad" id="pad"></div>
     <button class="pay" id="payBtn" onclick="pay()">PRZEJDŹ DO PŁATNOŚCI →</button>
     <button class="printer" id="printerBtn" onclick="connectPrinter()">🖨 POŁĄCZ DRUKARKĘ</button>
+  </div>
+
+  <div id="pinView" class="hidden">
+    <div class="lock">🔒</div>
+    <h1 style="text-align:center">Wpisz PIN</h1>
+    <div class="sub" style="text-align:center">Potwierdź płatność kodem PIN</div>
+    <div class="box">
+      <div class="boxlabel">KWOTA</div>
+      <div class="amount" id="pinAmount">0.00 <span>PLN</span></div>
+      <div class="dots" id="pinDots">○○○○</div>
+      <div class="status" id="pinStatus"></div>
+    </div>
+    <div class="pad" id="pinPad"></div>
+    <button class="pay" onclick="confirmPin()">POTWIERDŹ PIN ✓</button>
+    <button class="cancel" onclick="cancelPin()">✗ ANULUJ</button>
   </div>
 
   <div id="gateView" class="hidden">
@@ -100,38 +111,54 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
     <button class="small red" onclick="resetBrelok()">Zmień główny brelok</button>
     <button class="small gray" onclick="showMain()">← Wróć</button>
   </div>
+
+  <div id="successView" class="hidden">
+    <svg class="checkwrap" viewBox="0 0 150 150">
+      <circle cx="75" cy="75" r="68"></circle>
+      <path d="M45 78 L68 100 L108 52"></path>
+    </svg>
+    <div class="successtitle">Transakcja<br>zaakceptowana</div>
+    <div class="successsum" id="successSum">0.00 PLN</div>
+  </div>
 </div>
 
 <script>
-var cents=0,mode="amount",enteredPin="",writeChar=null,audioCtx=null;
+var cents=0,mode="amount",enteredPin="",writeChar=null;
 var pins=JSON.parse(localStorage.getItem("pins")||'["1234"]');
 var mainBrelok=localStorage.getItem("mainBrelok")||"";
-var pad=document.getElementById("pad");
-[1,2,3,4,5,6,7,8,9,"C",0,"⌫"].forEach(function(k){
-  var b=document.createElement("button");b.textContent=k;
-  if(k==="C")b.className="c";
-  b.onclick=function(){press(k);};pad.appendChild(b);
-});
+function makePad(id,handler){
+  var pad=document.getElementById(id);
+  [1,2,3,4,5,6,7,8,9,"C",0,"⌫"].forEach(function(k){
+    var b=document.createElement("button");b.textContent=k;
+    if(k==="C")b.className="c";
+    b.onclick=function(){handler(k);};pad.appendChild(b);
+  });
+}
+makePad("pad",press);
+makePad("pinPad",pressPin);
+var audioCtx=null;
 function beep(freq,dur,delay){
   try{
     if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==="suspended")audioCtx.resume();
+    var t=audioCtx.currentTime+(delay||0);
     var o=audioCtx.createOscillator(),g=audioCtx.createGain();
     o.type="sine";o.frequency.value=freq;
-    g.gain.value=0.25;
+    g.gain.setValueAtTime(0.25,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
     o.connect(g);g.connect(audioCtx.destination);
-    var t=audioCtx.currentTime+(delay||0);
     o.start(t);o.stop(t+dur);
   }catch(e){}
 }
-function soundKey(){beep(1200,0.06,0);}
-function soundCard(){beep(1568,0.18,0);}
-function soundPin(){beep(1046,0.14,0);beep(1046,0.14,0.22);}
-function soundSuccess(){beep(1318,0.16,0);beep(1760,0.28,0.18);}
-function soundError(){beep(220,0.35,0);}
+function soundCard(){beep(1568,0.12,0);}
+function soundPin(){beep(1175,0.12,0);beep(1175,0.12,0.18);}
+function soundSuccess(){beep(1319,0.14,0);beep(1760,0.22,0.15);}
+function soundError(){beep(220,0.3,0);beep(185,0.35,0.15);}
+function soundKey(){beep(880,0.05,0);}
 function draw(){
   document.getElementById("amount").innerHTML=(cents/100).toFixed(2)+' <span>PLN</span>';
-  document.getElementById("dots").textContent="●".repeat(enteredPin.length);
+  document.getElementById("pinAmount").innerHTML=(cents/100).toFixed(2)+' <span>PLN</span>';
+  document.getElementById("pinDots").textContent=
+    "●".repeat(enteredPin.length)+"○".repeat(4-enteredPin.length);
   document.getElementById("nfcIcon").className=mode==="card"?"nfcicon":"nfcicon hidden";
   if(mode==="amount"){
     document.getElementById("heading").textContent="Płatność";
@@ -143,11 +170,6 @@ function draw(){
     document.getElementById("sub").textContent="Zbliż kartę lub brelok do telefonu";
     document.getElementById("boxLabel").textContent="CZEKAM NA KARTĘ...";
     document.getElementById("payBtn").textContent="DEMO: PRZYŁÓŻ KARTĘ 💳";
-  }else{
-    document.getElementById("heading").textContent="Wpisz PIN";
-    document.getElementById("sub").textContent="Potwierdź płatność kodem PIN";
-    document.getElementById("boxLabel").textContent="KOD PIN";
-    document.getElementById("payBtn").textContent="POTWIERDŹ PIN ✓";
   }
 }
 function press(k){
@@ -156,37 +178,70 @@ function press(k){
   if(mode==="amount"){
     if(k==="⌫")cents=Math.floor(cents/10);
     else if(cents<9999999)cents=cents*10+k;
-  }else if(mode==="pin"){
-    if(k==="⌫")enteredPin=enteredPin.slice(0,-1);
-    else if(enteredPin.length<4)enteredPin+=k;
   }
   draw();
 }
-function clearAll(){cents=0;enteredPin="";mode="amount";document.getElementById("status").textContent="";draw();}
-function approve(){
-  var st=document.getElementById("status");
-  var sum=(cents/100).toFixed(2);
-  st.textContent="✓ Transakcja zaakceptowana: "+sum+" PLN";
-  cents=0;mode="amount";enteredPin="";
+function pressPin(k){
+  soundKey();
+  if(k==="C")enteredPin="";
+  else if(k==="⌫")enteredPin=enteredPin.slice(0,-1);
+  else if(enteredPin.length<4)enteredPin+=k;
   draw();
+  if(enteredPin.length===4)setTimeout(confirmPin,250);
+}
+function clearAll(){cents=0;enteredPin="";mode="amount";document.getElementById("status").textContent="";showMain();draw();}
+function hideAll(){
+  ["mainView","pinView","gateView","settingsView"].forEach(function(id){
+    document.getElementById(id).classList.add("hidden");});
+}
+function showMain(){hideAll();document.getElementById("mainView").classList.remove("hidden");}
+function openPinWindow(){
+  mode="pin";enteredPin="";
+  hideAll();
+  document.getElementById("pinView").classList.remove("hidden");
+  document.getElementById("pinStatus").textContent="";
+  draw();
+  setTimeout(soundPin,200);
+}
+function cancelPin(){
+  soundError();
+  cents=0;enteredPin="";mode="amount";
+  showMain();draw();
+  document.getElementById("status").textContent="✗ Transakcja anulowana";
+}
+function confirmPin(){
+  var st=document.getElementById("pinStatus");
+  if(enteredPin.length<4){st.textContent="PIN ma 4 cyfry";soundError();return;}
+  if(pins.indexOf(enteredPin)!==-1){
+    approve();
+  }else{
+    st.textContent="✗ Błędny PIN. Spróbuj ponownie.";
+    soundError();enteredPin="";draw();
+  }
+}
+function approve(){
+  var sum=(cents/100).toFixed(2);
+  cents=0;mode="amount";enteredPin="";
+  showMain();draw();
   document.getElementById("successSum").textContent=sum+" PLN";
-  var ov=document.getElementById("successOverlay");
-  ov.classList.remove("show");
-  void ov.offsetWidth;
-  ov.classList.add("show");
+  var sv=document.getElementById("successView");
+  sv.classList.remove("hidden");
+  var svg=sv.querySelector("svg");
+  var clone=svg.cloneNode(true);
+  svg.parentNode.replaceChild(clone,svg);
   soundSuccess();
   if(navigator.vibrate)navigator.vibrate(120);
-  setTimeout(function(){ov.classList.remove("show");},2200);
+  setTimeout(function(){
+    sv.classList.add("hidden");
+    document.getElementById("status").textContent="✓ Transakcja zaakceptowana: "+sum+" PLN";
+  },2200);
   if(writeChar)printReceipt(sum);
 }
 function cardAccepted(){
   if(mode!=="card")return;
   soundCard();
   if(cents>10000){
-    mode="pin";enteredPin="";
-    document.getElementById("status").textContent="✓ Karta odczytana";
-    draw();
-    setTimeout(soundPin,350);
+    setTimeout(openPinWindow,400);
   }else{
     setTimeout(approve,350);
   }
@@ -206,15 +261,6 @@ function pay(){
     draw();scanCard();
   }else if(mode==="card"){
     cardAccepted();
-  }else{
-    if(enteredPin.length<4){st.textContent="PIN ma 4 cyfry";soundError();return;}
-    if(pins.indexOf(enteredPin)!==-1){
-      approve();
-    }else{
-      st.textContent="✗ Błędny PIN. Spróbuj ponownie.";
-      soundError();
-      enteredPin="";draw();
-    }
   }
 }
 async function connectPrinter(){
@@ -271,9 +317,7 @@ async function send(bytes){
   }
 }
 async function printReceipt(sum){
-  var st=document.getElementById("status");
   try{
-    st.textContent="Drukowanie paragonu...";
     var lines=["NFC TERMINAL","DEMO","------------------------",
       "Płatność:","      "+sum+" PLN","",
       "Status: ZAPŁACONO","------------------------","Dziękujemy!"];
@@ -299,14 +343,8 @@ async function printReceipt(sum){
     }
     await send(packet(0xa1,[0x60,0x00]));
     await send(packet(0xbe,[0x01]));
-    st.textContent="✓ Paragon wydrukowany";
-  }catch(e){st.textContent="Błąd druku: "+e.message;}
+  }catch(e){}
 }
-function hideAll(){
-  ["mainView","gateView","settingsView"].forEach(function(id){
-    document.getElementById(id).classList.add("hidden");});
-}
-function showMain(){hideAll();document.getElementById("mainView").classList.remove("hidden");}
 function openGate(){
   hideAll();document.getElementById("gateView").classList.remove("hidden");
   document.getElementById("gateStatus").textContent="";
@@ -318,7 +356,7 @@ function checkBrelok(id){
   var st=document.getElementById("gateStatus");
   if(!mainBrelok){
     mainBrelok=id;localStorage.setItem("mainBrelok",id);
-    st.textContent="✓ Zapisano jako główny brelok";soundCard();
+    st.textContent="✓ Zapisano jako główny brelok";soundSuccess();
     setTimeout(showSettings,700);return;
   }
   if(id===mainBrelok){st.textContent="✓ Dostęp przyznany";soundCard();setTimeout(showSettings,500);}

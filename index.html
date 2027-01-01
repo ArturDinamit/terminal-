@@ -36,8 +36,26 @@ h1{font-size:25px;margin:27px 0 7px}
 .pin-item{background:#111925;padding:12px;border-radius:10px;display:flex;justify-content:space-between;margin-top:8px}
 .delete{background:#a83b48;color:white;border:0;border-radius:8px;padding:7px 12px}
 .back{background:none;color:#9eacc0;border:0;font-size:15px;padding:12px 0;cursor:pointer}
-.result-icon{font-size:65px;margin:30px}
 .footer{color:#64748b;font-size:11px;text-align:center;margin-top:22px}
+
+/* Анимированная галочка */
+.thanks{padding-top:70px}
+.check-wrap{width:150px;height:150px;margin:0 auto 30px}
+.check-circle{fill:none;stroke:#56d69a;stroke-width:5;stroke-linecap:round;stroke-dasharray:302;stroke-dashoffset:302}
+.check-mark{fill:none;stroke:#56d69a;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80}
+#result.active .check-circle{animation:drawCircle .7s ease forwards}
+#result.active .check-mark{animation:drawCheck .45s .55s ease forwards}
+@keyframes drawCircle{to{stroke-dashoffset:0}}
+@keyframes drawCheck{to{stroke-dashoffset:0}}
+.thanks h1{font-size:34px;opacity:0;transform:translateY(15px)}
+.thanks .message{font-size:16px;opacity:0;transform:translateY(15px)}
+#result.active .thanks h1{animation:fadeUp .5s .8s ease forwards}
+#result.active .thanks .message{animation:fadeUp .5s 1s ease forwards}
+@keyframes fadeUp{to{opacity:1;transform:translateY(0)}}
+.progress{height:5px;background:#303b4e;border-radius:99px;margin:45px 20px 0;overflow:hidden}
+.progress-bar{height:100%;width:100%;background:#56d69a;transform-origin:left}
+#result.active .progress-bar{animation:progress 10s linear forwards}
+@keyframes progress{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 </style>
 </head>
 <body>
@@ -136,10 +154,17 @@ h1{font-size:25px;margin:27px 0 7px}
  </section>
 
  <section id="result" class="screen center">
-  <div class="result-icon" id="resultIcon">✓</div>
-  <h1 id="resultTitle">Gotowe</h1>
-  <div class="message" id="resultMessage"></div>
-  <button class="mainbtn" onclick="newPayment()">NOWA TRANSAKCJA</button>
+  <div class="thanks">
+   <div class="check-wrap">
+    <svg viewBox="0 0 100 100" width="150" height="150">
+     <circle class="check-circle" cx="50" cy="50" r="48"></circle>
+     <path class="check-mark" d="M28 52 L44 68 L74 34"></path>
+    </svg>
+   </div>
+   <h1>Dziękujemy!</h1>
+   <div class="message" id="resultMessage"></div>
+   <div class="progress"><div class="progress-bar"></div></div>
+  </div>
  </section>
 
  <div class="footer">PAYMENT TERMINAL • DEMO VERSION 1.0</div>
@@ -151,6 +176,7 @@ let enteredPin = "";
 let adminValue = "";
 let needPin = false;
 let nfcAbort = null;
+let resultTimer = null;
 let pins = JSON.parse(localStorage.getItem("demoPins") || '["1234"]');
 
 function savePins(){ localStorage.setItem("demoPins", JSON.stringify(pins)); }
@@ -253,13 +279,15 @@ function playSuccessSound(){
 
 function success(){
  playSuccessSound();
- document.getElementById("resultIcon").textContent = "✓";
- document.getElementById("resultTitle").textContent = "Zakończono";
  document.getElementById("resultMessage").textContent =
-  "Symulacja płatności zakończona. Kwota: " + (Number(amount)/100).toFixed(2) + " PLN";
+  "Płatność zakończona. Kwota: " + (Number(amount)/100).toFixed(2) + " PLN";
  show("result");
+
+ clearTimeout(resultTimer);
+ resultTimer = setTimeout(newPayment, 10000);
 }
 function newPayment(){
+ clearTimeout(resultTimer);
  amount = ""; enteredPin = ""; updateAmount(); show("home");
 }
 

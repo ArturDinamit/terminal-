@@ -316,4 +316,9 @@ d.onclick=function(){deletePin(p)};r.appendChild(d);$("pinList").appendChild(r)}
 function addPin(){var v=$("newPin").value.trim();
 if(!/^\d{4}$/.test(v)){alert("PIN musi mieć 4 cyfry!");return}
 if(pins.indexOf(v)!==-1){alert("Taki PIN już istnieje!");return}
-pins.push(v);savePins();renderSettings();$("newPin").value=
+pins.push(v);savePins();renderSettings();$("newPin").value=""}
+function deletePin(p){if(pins.length<=1){alert("Musi zostać co najmniej jeden PIN!");return}
+pins=pins.filter(function(x){return x!==p});savePins();renderSettings()}
+function resetPins(){pins=["1234"];savePins();renderSettings();alert("PIN-y zresetowane.")}
+renderProducts();draw();
+</script></body></html>

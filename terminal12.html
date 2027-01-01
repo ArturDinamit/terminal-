@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFC Payment Terminal DEMO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10141d;color:white;font-family:Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:15px}
+.terminal{width:100%;max-width:390px;min-height:650px;background:#1b2230;border:1px solid #303b4e;border-radius:27px;padding:22px;box-shadow:0 20px 70px #0008;position:relative;overflow:hidden}
+.demo{background:#a83b48;text-align:center;padding:10px;border-radius:12px;font-weight:bold;letter-spacing:3px;margin-top:15px}
+.top{display:flex;align-items:center;justify-content:space-between}
+.settings{background:#303b4e;border:0;color:white;width:43px;height:43px;border-radius:13px;font-size:22px;cursor:pointer}
+.brand{font-size:13px;color:#8e9bb0;letter-spacing:2px}
+.status{color:#56d69a;font-size:12px}
+h1{font-size:25px;margin:27px 0 7px}
+.sub{color:#8e9bb0;font-size:13px}
+.amount{margin-top:25px;background:#111925;border:1px solid #303b4e;border-radius:17px;padding:20px;text-align:center}
+.amount small{color:#8e9bb0}
+.money{font-size:39px;font-weight:bold;margin-top:8px}
+.money span{font-size:20px;color:#9aa8bb}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}
+.key{height:55px;border:0;border-radius:13px;background:#303b4e;color:white;font-size:21px;cursor:pointer}
+.key:active{background:#50627c}
+.key.special{background:#26364b;color:#69b8ff}
+.mainbtn{width:100%;border:0;border-radius:14px;padding:17px;background:#3985ef;color:white;font-size:16px;font-weight:bold;margin-top:20px;cursor:pointer}
+.secondary{background:#303b4e;color:white;width:100%;border:0;border-radius:12px;padding:13px;margin-top:10px;cursor:pointer}
+.printerbtn{background:#26364b;color:#69b8ff;width:100%;border:1px solid #35506e;border-radius:12px;padding:13px;margin-top:10px;cursor:pointer;font-weight:bold}
+.screen{display:none}
+.screen.active{display:block}
+.center{text-align:center}
+.nfc{font-size:75px;margin:35px 0 15px;animation:pulse 1.5s infinite}
+@keyframes pulse{50%{transform:scale(1.08);opacity:.7}}
+.message{color:#9eacc0;line-height:1.5;font-size:14px}
+.pin-input{text-align:center;font-size:25px;letter-spacing:7px;background:#111925;color:white;border:1px solid #43536b;padding:15px;border-radius:12px;width:100%;margin-top:25px}
+.admin-list{margin-top:15px}
+.pin-item{background:#111925;padding:12px;border-radius:10px;display:flex;justify-content:space-between;margin-top:8px}
+.delete{background:#a83b48;color:white;border:0;border-radius:8px;padding:7px 12px}
+.back{background:none;color:#9eacc0;border:0;font-size:15px;padding:12px 0;cursor:pointer}
+.footer{color:#64748b;font-size:11px;text-align:center;margin-top:22px}
+.thanks{padding-top:70px}
+.check-wrap{width:150px;height:150px;margin:0 auto 30px}
+.check-circle{fill:none;stroke:#56d69a;stroke-width:5;stroke-linecap:round;stroke-dasharray:302;stroke-dashoffset:302}
+.check-mark{fill:none;stroke:#56d69a;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80}
+#result.active .check-circle{animation:drawCircle .7s ease forwards}
+#result.active .check-mark{animation:drawCheck .45s .55s ease forwards}
+@keyframes drawCircle{to{stroke-dashoffset:0}}
+@keyframes drawCheck{to{stroke-dashoffset:0}}
+.thanks h1{font-size:34px;opacity:0;transform:translateY(15px)}
+.thanks .message{font-size:16px;opacity:0;transform:translateY(15px)}
+#result.active .thanks h1{animation:fadeUp .5s .8s ease forwards}
+#result.active .thanks .message{animation:fadeUp .5s 1s ease forwards}
+@keyframes fadeUp{to{opacity:1;transform:translateY(0)}}
+.progress{height:5px;background:#303b4e;border-radius:99px;margin:45px 20px 0;overflow:hidden}
+.progress-bar{height:100%;width:100%;background:#56d69a;transform-origin:left}
+#result.active .progress-bar{animation:progress 10s linear forwards}
+@keyframes progress{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+</style>
+</head>
+<body>
+
+<div class="terminal">
+ <div class="top">
+  <button class="settings" onclick="show('adminLogin')">⚙</button>
+  <div class="brand">NFC TERMINAL</div>
+  <div class="status">● ONLINE</div>
+ </div>
+ <div class="demo">DEMO</div>
+
+ <section id="home" class="screen active">
+  <h1>Płatność</h1>
+  <div class="sub">Wprowadź kwotę do zapłaty</div>
+  <div class="amount">
+   <small>KWOTA TRANSAKCJI</small>
+   <div class="money"><span id="amount">0.00</span> <span>PLN</span></div>
+  </div>
+  <div class="keypad">
+   <button class="key" onclick="digit('1')">1</button>
+   <button class="key" onclick="digit('2')">2</button>
+   <button class="key" onclick="digit('3')">3</button>
+   <button class="key" onclick="digit('4')">4</button>
+   <button class="key" onclick="digit('5')">5</button>
+   <button class="key" onclick="digit('6')">6</button>
+   <button class="key" onclick="digit('7')">7</button>
+   <button class="key" onclick="digit('8')">8</button>
+   <button class="key" onclick="digit('9')">9</button>
+   <button class="key special" onclick="clearAmount()">C</button>
+   <button class="key" onclick="digit('0')">0</button>
+   <button class="key special" onclick="backspace()">⌫</button>
+  </div>
+  <button class="mainbtn" onclick="startPayment()">PRZEJDŹ DO PŁATNOŚCI →</button>
+  <button class="printerbtn" id="printerBtn" onclick="connectPrinter()">🖨 POŁĄCZ DRUKARKĘ</button>
+ </section>
+
+ <section id="nfc" class="screen center">
+  <h1>Przyłóż kartę</h1>
+  <div class="nfc">📳</div>
+  <div class="message" id="nfcMessage">Przyłóż kartę lub telefon do czytnika NFC</div>
+  <div class="money" style="font-size:28px;margin:25px"><span id="nfcAmount">0.00</span> PLN</div>
+  <button class="secondary" onclick="cancelPayment()">Anuluj</button>
+ </section>
+
+ <section id="pinScreen" class="screen center">
+  <h1>Weryfikacja PIN</h1>
+  <div class="message">Wprowadź PIN karty</div>
+  <input id="pinInput" class="pin-input" type="password" readonly placeholder="••••" maxlength="8">
+  <div class="keypad">
+   <button class="key" onclick="pinDigit('1')">1</button>
+   <button class="key" onclick="pinDigit('2')">2</button>
+   <button class="key" onclick="pinDigit('3')">3</button>
+   <button class="key" onclick="pinDigit('4')">4</button>
+   <button class="key" onclick="pinDigit('5')">5</button>
+   <button class="key" onclick="pinDigit('6')">6</button>
+   <button class="key" onclick="pinDigit('7')">7</button>
+   <button class="key" onclick="pinDigit('8')">8</button>
+   <button class="key" onclick="pinDigit('9')">9</button>
+   <button class="key special" onclick="clearPin()">C</button>
+   <button class="key" onclick="pinDigit('0')">0</button>
+   <button class="key special" onclick="removePinDigit()">⌫</button>
+  </div>
+  <button class="mainbtn" onclick="checkPin()">POTWIERDŹ</button>
+  <button class="secondary" onclick="show('nfc')">Wróć</button>
+ </section>
+
+ <section id="adminLogin" class="screen">
+  <button class="back" onclick="stopNFC();show('home')">← Wróć</button>
+  <h1>Administracja</h1>
+  <div class="message" id="adminMessage">Wprowadź kod administratora albo przyłóż brelok</div>
+  <button class="printerbtn" onclick="loginWithFob()">🔑 PRZYŁÓŻ BRELOK</button>
+  <input id="adminCode" class="pin-input" type="password" readonly placeholder="••••">
+  <div class="keypad">
+   <button class="key" onclick="adminDigit('1')">1</button>
+   <button class="key" onclick="adminDigit('2')">2</button>
+   <button class="key" onclick="adminDigit('3')">3</button>
+   <button class="key" onclick="adminDigit('4')">4</button>
+   <button class="key" onclick="adminDigit('5')">5</button>
+   <button class="key" onclick="adminDigit('6')">6</button>
+   <button class="key" onclick="adminDigit('7')">7</button>
+   <button class="key" onclick="adminDigit('8')">8</button>
+   <button class="key" onclick="adminDigit('9')">9</button>
+   <button class="key special" onclick="clearAdmin()">C</button>
+   <button class="key" onclick="adminDigit('0')">0</button>
+   <button class="key special" onclick="adminBack()">⌫</button>
+  </div>
+  <button class="mainbtn" onclick="loginAdmin()">ZALOGUJ</button>
+ </section>
+
+ <section id="adminPanel" class="screen">
+  <button class="back" onclick="stopNFC();show('home')">← Wyjdź</button>
+  <h1>⚙ Ustawienia</h1>
+  <div class="message">Zarządzanie testowymi kodami PIN</div>
+  <button class="printerbtn" id="fobBtn" onclick="setAdminFob()">🔑 USTAW BRELOK</button>
+  <div class="message" id="fobStatus" style="margin-top:8px"></div>
+  <button class="mainbtn" onclick="addPin()">＋ DODAJ PIN</button>
+  <div class="admin-list" id="pinList"></div>
+  <div class="footer">Ustawienia zapisują się w tej przeglądarce.</div>
+ </section>
+
+ <section id="result" class="screen center">
+  <div class="thanks">
+   <div class="check-wrap">
+    <svg viewBox="0 0 100 100" width="150" height="150">
+     <circle class="check-circle" cx="50" cy="50" r="48"></circle>
+     <path class="check-mark" d="M28 52 L44 68 L74 34"></path>
+    </svg>
+   </div>
+   <h1>Dziękujemy!</h1>
+   <div class="message" id="resultMessage"></div>
+   <div class="progress"><div class="progress-bar"></div></div>
+  </div>
+ </section>
+
+ <div class="footer">PAYMENT TERMINAL • DEMO VERSION 1.0</div>
+</div>
+
+<script>
+function storageGet(key){
+ try{ return localStorage.getItem(key); }catch(e){ return null; }
+}
+function storageSet(key, value){
+ try{ localStorage.setItem(key, value); }catch(e){}
+}
+
+let amount = "";
+let enteredPin = "";
+let adminValue = "";
+let needPin = false;
+let nfcAbort = null;
+let resultTimer = null;
+let printerChar = null;
+let printerDevice = null;
+let pins = ["1234"];
+try{
+ const savedPins = JSON.parse(storageGet("demoPins") || '["1234"]');
+ if(Array.isArray(savedPins) && savedPins.length) pins = savedPins;
+}catch(e){}
+
+function savePins(){ storageSet("demoPins", JSON.stringify(pins)); }
+
+function show(id){
+ document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ if(id === "adminPanel") updateFobStatus();
+}
+
+function updateAmount(){
+ document.getElementById("amount").textContent = (Number(amount)/100).toFixed(2);
+}
+function digit(n){ if(amount.length >= 8) return; amount += n; updateAmount(); }
+function clearAmount(){ amount = ""; updateAmount(); }
+function backspace(){ amount = amount.slice(0,-1); updateAmount(); }
+
+async function startPayment(){
+ if(!amount || Number(amount) === 0){ alert("Wprowadź kwotę!"); return; }
+ document.getElementById("nfcAmount").textContent = (Number(amount)/100).toFixed(2);
+ show("nfc");
+ await startNFC();
+}
+
+async function scanNFCOnce(onRead, onError){
+ if(!("NDEFReader" in window)){
+  onError("NFC nie działa w tej przeglądarce. Potrzebny Chrome na Androidzie i https://");
+  return;
+ }
+ try{
+  stopNFC();
+  nfcAbort = new AbortController();
+  const reader = new NDEFReader();
+  await reader.scan({ signal: nfcAbort.signal });
+  reader.onreading = (event) => {
+   stopNFC();
+   onRead(event.serialNumber || "");
+  };
+  reader.onreadingerror = () => onError("Nie udało się odczytać. Przyłóż jeszcze raz, powoli.");
+ }catch(error){
+  if(error.name !== "AbortError") onError("Włącz NFC w telefonie i zezwól przeglądarce na NFC.");
+ }
+}
+
+async function startNFC(){
+ const msg = document.getElementById("nfcMessage");
+ msg.textContent = "Przyłóż kartę lub brelok do tyłu telefonu.";
+ await scanNFCOnce(
+  (uid) => { console.log("UID:", uid); tapCard(); },
+  (text) => { msg.textContent = text; }
+ );
+}
+
+function stopNFC(){
+ if(nfcAbort){ nfcAbort.abort(); nfcAbort = null; }
+}
+function cancelPayment(){ stopNFC(); show("home"); }
+
+function beep(freq, start, duration){
+ const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+ const osc = ctx.createOscillator();
+ const gain = ctx.createGain();
+ osc.type = "sine";
+ osc.frequency.value = freq;
+ gain.gain.setValueAtTime(0.2, ctx.currentTime + start);
+ gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + duration);
+ osc.connect(gain);
+ gain.connect(ctx.destination);
+ osc.start(ctx.currentTime + start);
+ osc.stop(ctx.currentTime + start + duration + 0.02);
+}
+function playPinSound(){
+ try{ beep(660, 0, 0.14); beep(660, 0.22, 0.14); }catch(e){}
+}
+function playSuccessSound(){
+ try{ beep(880, 0, 0.14); beep(1320, 0.15, 0.14); }catch(e){}
+}
+function playErrorSound(){
+ try{ beep(220, 0, 0.18); beep(220, 0.25, 0.18); }catch(e){}
+}
+
+function tapCard(){
+ stopNFC();
+ needPin = Math.random() < 0.5;
+ if(needPin){
+  playPinSound();
+  enteredPin = "";
+  document.getElementById("pinInput").value = "";
+  show("pinScreen");
+ }else{
+  success();
+ }
+}
+
+function pinDigit(n){
+ if(enteredPin.length < 8) enteredPin += n;
+ document.getElementById("pinInput").value = "•".repeat(enteredPin.length);
+}
+function clearPin(){ enteredPin = ""; document.getElementById("pinInput").value = ""; }
+function removePinDigit(){
+ enteredPin = enteredPin.slice(0,-1);
+ document.getElementById("pinInput").value = "•".repeat(enteredPin.length);
+}
+function checkPin(){
+ if(pins.includes(enteredPin)){ success(); }
+ else{ alert("Nieprawidłowy PIN!"); clearPin(); }
+}
+
+function updateFobStatus(){
+ const uid = storageGet("adminFobUid");
+ document.getElementById("fobStatus").textContent = uid
+  ? "Brelok ustawiony: " + uid
+  : "Brelok jeszcze nie ustawiony";
+ document.getElementById("fobBtn").textContent = uid
+  ? "🔑 ZMIEŃ BRELOK"
+  : "🔑 USTAW BRELOK";
+}
+
+async function setAdminFob(){
+ document.getElementById("fobStatus").textContent = "Przyłóż swój brelok do tyłu telefonu...";
+ await scanNFCOnce(
+  (uid) => {
+   if(!uid){
+    playErrorSound();
+    document.getElementById("fobStatus").textContent = "Ten brelok nie pokazuje numeru. Spróbuj inny.";
+    return;
+   }
+   storageSet("adminFobUid", uid);
+   playSuccessSound();
+   updateFobStatus();
+  },
+  (text) => { document.getElementById("fobStatus").textContent = text; }
+ );
+}
+
+async function loginWithFob(){
+ const saved = storageGet("adminFobUid");
+ const msg = document.getElementById("adminMessage");
+ if(!saved){
+  msg.textContent = "Brelok nie jest jeszcze ustawiony. Najpierw wejdź kodem i ustaw go w ustawieniach.";
+  playErrorSound();
+  return;
+ }
+ msg.textContent = "Przyłóż brelok administratora do tyłu telefonu...";
+ await scanNFCOnce(
+  (uid) => {
+   if(uid && uid === saved){
+    playSuccessSound();
+    clearAdmin();
+    renderPins();
+    show("adminPanel");
+   }else{
+    playErrorSound();
+    msg.textContent = "To nie jest brelok administratora!";
+   }
+  },
+  (text) => { msg.textContent = text; }
+ );
+}
+
+async function connectPrinter(){
+ const btn = document.getElementById("printerBtn");
+ if(!navigator.bluetooth){
+  alert("Brak Web Bluetooth. Potrzebny Chrome na Androidzie i https://");
+  return;
+ }
+ try{
+  btn.textContent = "🖨 ŁĄCZENIE...";
+  printerDevice = await navigator.bluetooth.requestDevice({
+   filters: [{ namePrefix: "X6h" }],
+   optionalServices: [0xae30, 0xae00, 0xaf30]
+  });
+  const server = await printerDevice.gatt.connect();
+
+  printerChar = null;
+  for(const uuid of [0xae30, 0xae00, 0xaf30]){
+   try{
+    const service = await server.getPrimaryService(uuid);
+    printerChar = await service.getCharacteristic(0xae01);
+    if(printerChar) break;
+   }catch(e){}
+  }
+  if(!printerChar) throw new Error("Nie znaleziono charakterystyki ae01");
+
+  printerDevice.addEventListener("gattserverdisconnected", () => {
+   printerChar = null;
+   btn.textContent = "🖨 POŁĄCZ DRUKARKĘ";
+  });
+
+  btn.textContent = "🖨 DRUKARKA POŁĄCZONA ✓";
+ }catch(error){
+  console.error(error);
+  printerChar = null;
+  btn.textContent = "🖨 POŁĄCZ DRUKARKĘ";
+  if(error.name !== "NotFoundError") alert("Nie udało się połączyć z drukarką: " + error.message);
+ }
+}
+
+function crc8(data){
+ let crc = 0;
+ for(const byte of data){
+  crc ^= byte;
+  for(let i = 0; i < 8; i++){
+   crc = (crc & 0x80) ? ((crc << 1) ^ 0x07) & 0xff : (crc << 1) & 0xff;
+  }
+ }
+ return crc;
+}
+
+function printerCommand(cmd, payload){
+ const data = new Uint8Array(payload);
+ const packet = new Uint8Array(6 + data.length + 2);
+ packet[0] = 0x51;
+ packet[1] = 0x78;
+ packet[2] = cmd;
+ packet[3] = 0x00;
+ packet[4] = data.length & 0xff;
+ packet[5] = (data.length >> 8) & 0xff;
+ packet.set(data, 6);
+ packet[6 + data.length] = crc8(data);
+ packet[7 + data.length] = 0xff;
+ return packet;
+}
+
+async function sendPrinter(packet){
+ if(printerChar.writeValueWithoutResponse){
+  await printerChar.writeValueWithoutResponse(packet);
+ }else{
+  await printerChar.writeValue(packet);
+ }
+}
+
+async function sendBatch(packets){
+ if(!packets.length) return;
+ const total = packets.reduce((s, p) => s + p.length, 0);
+ const joined = new Uint8Array(total);
+ let offset = 0;
+ for(const p of packets){ joined.set(p, offset); offset += p.length; }
+ await sendPrinter(joined);
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function printReceipt(sumText){
+ if(!printerChar) return;
+ try{
+  const H = 300;
+  const canvas = document.createElement("canvas");
+  canvas.width = 384;
+  canvas.height = H;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "white";
+  c.fillRect(0, 0, 384, H);
+  c.fillStyle = "black";
+  c.textAlign = "center";
+
+  c.font = "bold 42px Arial";
+  c.fillText("DEMO PARAGON", 192, 45);
+  c.font = "bold 23px Arial";
+  c.fillText(new Date().toLocaleString("pl-PL"), 192, 80);
+  c.fillRect(15, 95, 354, 5);
+
+  c.font = "bold 28px Arial";
+  c.fillText("Płatność NFC", 192, 132);
+  c.font = "bold 54px Arial";
+  c.fillText(sumText + " PLN", 192, 190);
+
+  c.fillRect(15, 208, 354, 5);
+
+  c.font = "bold 36px Arial";
+  c.fillText("Dziękujemy!", 192, 255);
+  c.font = "bold 21px Arial";
+  c.fillText("NFC TERMINAL DEMO", 192, 288);
+
+  const img = c.getImageData(0, 0, 384, H).data;
+
+  await sendBatch([
+   printerCommand(0xa3, [0]),
+   printerCommand(0xbd, [10]),
+   printerCommand(0xa4, [0x32]),
+   printerCommand(0xaf, [0xff, 0x7f]),
+   printerCommand(0xbe, [1])
+  ]);
+  await sleep(50);
+
+  let batch = [];
+  let blank = 0;
+
+  for(let y = 0; y < H; y++){
+   const row = new Uint8Array(48);
+   let empty = true;
+   for(let x = 0; x < 384; x++){
+    const i = (y * 384 + x) * 4;
+    if(img[i] < 200){ row[x >> 3] |= 1 << (x & 7); empty = false; }
+   }
+
+   if(empty){ blank++; continue; }
+   if(blank > 0){
+    batch.push(printerCommand(0xa1, [blank & 0xff, (blank >> 8) & 0xff]));
+    blank = 0;
+   }
+
+   batch.push(printerCommand(0xa2, row));
+
+   if(batch.length >= 8){
+    await sendBatch(batch);
+    batch = [];
+    await sleep(5);
+   }
+  }
+  await sendBatch(batch);
+
+  await sendBatch([
+   printerCommand(0xa1, [80, 0]),
+   printerCommand(0xa3, [0])
+  ]);
+ }catch(error){
+  console.error("Błąd drukowania", error);
+ }
+}
+
+function success(){
+ playSuccessSound();
+ const sumText = (Number(amount)/100).toFixed(2);
+ document.getElementById("resultMessage").textContent =
+  "Płatność zakończona. Kwota: " + sumText + " PLN";
+ show("result");
+ printReceipt(sumText);
+ clearTimeout(resultTimer);
+ resultTimer = setTimeout(newPayment, 10000);
+}
+function newPayment(){
+ clearTimeout(resultTimer);
+ amount = ""; enteredPin = ""; updateAmount(); show("home");
+}
+
+function adminDigit(n){
+ if(adminValue.length < 8) adminValue += n;
+ document.getElementById("adminCode").value = "•".repeat(adminValue.length);
+}
+function clearAdmin(){ adminValue = ""; document.getElementById("adminCode").value = ""; }
+function adminBack(){
+ adminValue = adminValue.slice(0,-1);
+ document.getElementById("adminCode").value = "•".repeat(adminValue.length);
+}
+function loginAdmin(){
+ if(adminValue === "9989"){ clearAdmin(); renderPins(); show("adminPanel"); }
+ else{ alert("Błędny kod administratora!"); clearAdmin(); }
+}
+function addPin(){
+ let p = prompt("Wpisz nowy testowy PIN (4–8 cyfr):");
+ if(p === null) return;
+ if(!/^[0-9]{4,8}$/.test(p)){ alert("PIN musi mieć 4–8 cyfr!"); return; }
+ if(pins.includes(p)){ alert("Ten PIN już istnieje!"); return; }
+ pins.push(p); savePins(); renderPins();
+}
+function deletePin(p){
+ if(pins.length <= 1){ alert("Musi pozo

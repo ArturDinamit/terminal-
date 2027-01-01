@@ -1,223 +1,84 @@
 <!DOCTYPE html>
 <html lang="pl">
-<head>
-<meta charset="UTF-8">
+<head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NFC Payment Terminal</title>
+<title>Test drukarki X18</title>
 <style>
-*{box-sizing:border-box;font-family:Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#050b16;display:flex;justify-content:center;padding:14px}
-.terminal{background:linear-gradient(180deg,#12233d,#0a1626);width:100%;max-width:400px;border:1px solid #22385a;border-radius:28px;padding:20px;color:#fff;min-height:92vh}
-.top{display:flex;justify-content:space-between;align-items:center}
-.gear{width:52px;height:52px;border:0;border-radius:16px;background:#1d2f4a;color:#fff;font-size:26px;cursor:pointer}
-.title{letter-spacing:3px;color:#c7d3e6;font-size:15px}
-.online{color:#4ade80;font-size:13px}
-.demo{background:#c92f42;border-radius:14px;text-align:center;padding:14px;letter-spacing:5px;font-weight:bold;margin:18px 0 22px}
-h1{margin:0;font-size:34px}
-.sub{color:#93a5bf;margin:8px 0 20px}
-.box{background:#0b1a2e;border:1px solid #22385a;border-radius:20px;padding:24px;text-align:center;margin-bottom:18px}
-.boxlabel{color:#93a5bf;letter-spacing:2px;font-size:13px}
-.amount{font-size:38px;margin-top:14px}
-.amount span{color:#93a5bf;font-size:22px}
-.dots{font-size:30px;letter-spacing:10px;min-height:40px;margin-top:10px}
-.status{color:#4ade80;min-height:22px;margin-top:8px}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.pad button{padding:22px 0;font-size:24px;border:1px solid #22385a;border-radius:16px;background:#1a2c47;color:#fff;cursor:pointer}
-.pad button:active{background:#2b4a73}
-.c{color:#7dd3fc}
-.pay{width:100%;padding:20px;border:0;border-radius:16px;background:#2f7df6;color:#fff;font-size:17px;font-weight:bold;margin-top:16px;cursor:pointer}
-.printer{width:100%;padding:17px;border:1px solid #22385a;border-radius:16px;background:#12233d;color:#c7d3e6;font-size:15px;margin-top:12px;cursor:pointer}
-.printer.on{color:#4ade80;border-color:#16a34a}
-.hidden{display:none}
-input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;background:#0b1a2e;color:#fff;font-size:18px;margin:10px 0}
-.small{width:100%;padding:15px;border:0;border-radius:14px;margin-top:10px;font-size:15px;cursor:pointer}
-.blue{background:#2f7df6;color:#fff}
-.gray{background:#1a2c47;color:#fff}
-.red{background:#c92f42;color:#fff}
-.pinrow{display:flex;justify-content:space-between;align-items:center;background:#1a2c47;padding:12px 16px;border-radius:14px;margin-top:10px}
-.pinrow button{background:#c92f42;color:#fff;border:0;border-radius:9px;padding:8px 14px;cursor:pointer}
-.nfc{font-size:70px;text-align:center;margin:26px 0}
-.receipt{background:#fff;color:#000;border-radius:8px;padding:18px;font-family:monospace;white-space:pre-wrap;margin-top:14px}
-</style>
-</head>
+body{font-family:Arial;background:#111;color:#fff;padding:20px}
+button{width:100%;padding:20px;font-size:18px;border:0;border-radius:14px;background:#2f7df6;color:#fff;margin:10px 0}
+#log{background:#000;border-radius:12px;padding:14px;white-space:pre-wrap;word-break:break-all;min-height:200px}
+</style></head>
 <body>
-<div class="terminal">
-  <div class="top">
-    <button class="gear" onclick="openSettingsGate()">⚙</button>
-    <div class="title">NFC TERMINAL</div>
-    <div class="online">● ONLINE</div>
-  </div>
-  <div class="demo">DEMO</div>
-
-  <div id="mainView">
-    <h1 id="heading">Płatność</h1>
-    <div class="sub" id="sub">Wprowadź kwotę do zapłaty</div>
-    <div class="box">
-      <div class="boxlabel" id="boxLabel">KWOTA TRANSAKCJI</div>
-      <div class="amount" id="amount">0.00 <span>PLN</span></div>
-      <div class="dots" id="dots"></div>
-      <div class="status" id="status"></div>
-    </div>
-    <div class="pad" id="pad"></div>
-    <button class="pay" id="payBtn" onclick="pay()">PRZEJDŹ DO PŁATNOŚCI →</button>
-    <button class="printer" id="printerBtn" onclick="togglePrinter()">🖨 POŁĄCZ DRUKARKĘ</button>
-    <div id="receiptBox"></div>
-  </div>
-
-  <div id="gateView" class="hidden">
-    <h1>Ustawienia</h1>
-    <div class="sub" id="gateText">Przyłóż główny brelok</div>
-    <div class="nfc">📶</div>
-    <div class="status" id="gateStatus" style="text-align:center"></div>
-    <button class="small blue" onclick="scanBrelok()">Przyłóż brelok (NFC)</button>
-    <button class="small gray" onclick="checkBrelok('BRELOK-GLOWNY')">DEMO: główny brelok</button>
-    <button class="small gray" onclick="checkBrelok('BRELOK-OBCY')">DEMO: inny brelok</button>
-    <button class="small gray" onclick="showMain()">← Wróć</button>
-  </div>
-
-  <div id="settingsView" class="hidden">
-    <h1>Ustawienia</h1>
-    <div class="sub">Zarządzanie PIN-ami</div>
-    <div id="pinList"></div>
-    <input id="newPin" inputmode="numeric" maxlength="4" placeholder="Nowy PIN, 4 cyfry">
-    <button class="small blue" onclick="addPin()">Dodaj PIN</button>
-    <button class="small gray" onclick="resetPins()">Resetuj PIN-y</button>
-    <button class="small red" onclick="resetBrelok()">Zmień główny brelok</button>
-    <button class="small gray" onclick="showMain()">← Wróć</button>
-  </div>
-</div>
-
+<h2>Test drukarki X18</h2>
+<button onclick="connect()">1. POŁĄCZ DRUKARKĘ</button>
+<button onclick="testPrint()">2. DRUKUJ TEST</button>
+<div id="log">Włącz drukarkę i naciśnij przycisk 1</div>
 <script>
-var cents=0,mode="amount",enteredPin="",printerOn=false;
-var pins=JSON.parse(localStorage.getItem("pins")||'["1234"]');
-var mainBrelok=localStorage.getItem("mainBrelok")||"";
-var pad=document.getElementById("pad");
-[1,2,3,4,5,6,7,8,9,"C",0,"⌫"].forEach(function(k){
-  var b=document.createElement("button");b.textContent=k;
-  if(k==="C")b.className="c";
-  b.onclick=function(){press(k);};pad.appendChild(b);
-});
-function draw(){
-  document.getElementById("amount").innerHTML=(cents/100).toFixed(2)+' <span>PLN</span>';
-  document.getElementById("dots").textContent="●".repeat(enteredPin.length);
-  document.getElementById("heading").textContent=mode==="pin"?"Wpisz PIN":"Płatność";
-  document.getElementById("sub").textContent=mode==="pin"?"Potwierdź płatność kodem PIN":"Wprowadź kwotę do zapłaty";
-  document.getElementById("boxLabel").textContent=mode==="pin"?"KOD PIN":"KWOTA TRANSAKCJI";
-  document.getElementById("payBtn").textContent=mode==="pin"?"POTWIERDŹ PIN ✓":"PRZEJDŹ DO PŁATNOŚCI →";
+var writeChar=null;
+function log(t){document.getElementById("log").textContent+= "\n"+t;}
+async function connect(){
+  try{
+    var device=await navigator.bluetooth.requestDevice({
+      acceptAllDevices:true,
+      optionalServices:[0xae30,0xae00,0xff00,0xffe0,0x18f0,
+      "49535343-fe7d-4ae5-8fa9-9fafd205e455"]
+    });
+    log("Wybrano: "+device.name);
+    var server=await device.gatt.connect();
+    log("Połączono!");
+    var services=await server.getPrimaryServices();
+    for(var s of services){
+      log("Service: "+s.uuid);
+      var chars=await s.getCharacteristics();
+      for(var c of chars){
+        log("  Char: "+c.uuid+" write="+c.properties.write+
+            " writeNoResp="+c.properties.writeWithoutResponse);
+        if(c.properties.write||c.properties.writeWithoutResponse){
+          if(!writeChar) writeChar=c;
+        }
+      }
+    }
+    log(writeChar?"Gotowe. Naciśnij przycisk 2":"Nie znaleziono kanału zapisu");
+  }catch(e){log("BŁĄD: "+e.message);}
 }
-function press(k){
-  if(k==="C"){clearAll();return;}
-  if(mode==="amount"){
-    if(k==="⌫")cents=Math.floor(cents/10);
-    else if(cents<9999999)cents=cents*10+k;
-  }else{
-    if(k==="⌫")enteredPin=enteredPin.slice(0,-1);
-    else if(enteredPin.length<4)enteredPin+=k;
+function crc8(data){
+  var crc=0;
+  for(var b of data){
+    crc^=b;
+    for(var i=0;i<8;i++) crc=(crc&0x80)?((crc<<1)^0x07)&0xff:(crc<<1)&0xff;
   }
-  draw();
+  return crc;
 }
-function clearAll(){cents=0;enteredPin="";mode="amount";document.getElementById("status").textContent="";draw();}
-function pay(){
-  var st=document.getElementById("status");
-  if(mode==="amount"){
-    if(cents<=0){st.textContent="Najpierw wpisz kwotę";return;}
-    mode="pin";enteredPin="";st.textContent="Testowy PIN: 1234";
-  }else{
-    if(enteredPin.length<4){st.textContent="PIN ma 4 cyfry";return;}
-    if(pins.indexOf(enteredPin)!==-1){
-      var sum=(cents/100).toFixed(2);
-      st.textContent="✓ Zapłacono "+sum+" PLN";cents=0;
-      if(printerOn)printReceipt(sum);
-    }else st.textContent="✗ Błędny PIN";
-    mode="amount";enteredPin="";
-  }
-  draw();
+function packet(cmd,data){
+  var head=[0x51,0x78,cmd,0x00,data.length&0xff,(data.length>>8)&0xff];
+  var body=head.concat(data);
+  return new Uint8Array(body.concat([crc8(data),0xff]));
 }
-function togglePrinter(){
-  var btn=document.getElementById("printerBtn");
-  printerOn=!printerOn;
-  btn.textContent=printerOn?"🖨 DRUKARKA POŁĄCZONA ✓":"🖨 POŁĄCZ DRUKARKĘ";
-  btn.className=printerOn?"printer on":"printer";
-}
-function printReceipt(sum){
-  document.getElementById("receiptBox").innerHTML=
-  '<div class="receipt">      PARAGON DEMO\n----------------------\nPłatność:      '+sum+' PLN\nStatus:        ZAPŁACONO\n----------------------\n      Dziękujemy!</div>';
-}
-function hideAll(){
-  ["mainView","gateView","settingsView"].forEach(function(id){
-    document.getElementById(id).classList.add("hidden");
-  });
-}
-function showMain(){hideAll();document.getElementById("mainView").classList.remove("hidden");}
-function openSettingsGate(){
-  hideAll();document.getElementById("gateView").classList.remove("hidden");
-  document.getElementById("gateStatus").textContent="";
-  document.getElementById("gateText").textContent=mainBrelok?
-    "Przyłóż główny brelok. Inne breloki nie zadziałają.":
-    "Pierwsze uruchomienie: przyłóż brelok, stanie się głównym.";
-}
-function checkBrelok(id){
-  var st=document.getElementById("gateStatus");
-  if(!mainBrelok){
-    mainBrelok=id;localStorage.setItem("mainBrelok",id);
-    st.textContent="✓ Zapisano jako główny brelok";
-    setTimeout(showSettings,700);return;
-  }
-  if(id===mainBrelok){
-    st.textContent="✓ Dostęp przyznany";
-    setTimeout(showSettings,500);
-  }else{
-    st.textContent="✗ Ten brelok nie pasuje. Dostęp zabroniony.";
+async function send(bytes){
+  for(var i=0;i<bytes.length;i+=100){
+    var chunk=bytes.slice(i,i+100);
+    if(writeChar.properties.writeWithoutResponse)
+      await writeChar.writeValueWithoutResponse(chunk);
+    else await writeChar.writeValue(chunk);
+    await new Promise(function(r){setTimeout(r,30);});
   }
 }
-function scanBrelok(){
-  var st=document.getElementById("gateStatus");
-  if(!("NDEFReader" in window)){
-    st.textContent="Ten telefon/przeglądarka nie czyta NFC. Użyj przycisków DEMO.";
-    return;
-  }
-  st.textContent="Czekam na brelok... przyłóż go do telefonu";
-  var reader=new NDEFReader();
-  reader.scan().then(function(){
-    reader.onreading=function(e){checkBrelok(e.serialNumber||"BRELOK-NFC");};
-  }).catch(function(){st.textContent="Błąd NFC. Włącz NFC w telefonie.";});
+async function testPrint(){
+  if(!writeChar){log("Najpierw połącz drukarkę");return;}
+  try{
+    log("Drukuję...");
+    await send(packet(0xbe,[0x00]));
+    await send(packet(0xa4,[0x32]));
+    await send(packet(0xaf,[0xaf,0x00]));
+    for(var y=0;y<60;y++){
+      var line=new Array(48).fill(0);
+      if(y>10&&y<50) for(var x=5;x<43;x++) line[x]=0xff;
+      await send(packet(0xa2,line));
+    }
+    await send(packet(0xa1,[0x40,0x00]));
+    await send(packet(0xbe,[0x01]));
+    log("Wysłano! Coś się wydrukowało?");
+  }catch(e){log("BŁĄD DRUKU: "+e.message);}
 }
-function resetBrelok(){
-  mainBrelok="";localStorage.removeItem("mainBrelok");
-  alert("Główny brelok usunięty. Następny przyłożony stanie się głównym.");
-  openSettingsGate();
-}
-function savePins(){localStorage.setItem("pins",JSON.stringify(pins));}
-function showSettings(){
-  hideAll();document.getElementById("settingsView").classList.remove("hidden");
-  renderPins();
-}
-function renderPins(){
-  var list=document.getElementById("pinList");list.innerHTML="";
-  pins.forEach(function(p){
-    var row=document.createElement("div");row.className="pinrow";
-    row.innerHTML="<span>PIN: "+p+"</span>";
-    var del=document.createElement("button");del.textContent="Usuń";
-    del.onclick=function(){deletePin(p);};
-    row.appendChild(del);list.appendChild(row);
-  });
-}
-function addPin(){
-  var v=document.getElementById("newPin").value.trim();
-  if(!/^\d{4}$/.test(v)){alert("PIN musi mieć dokładnie 4 cyfry!");return;}
-  if(pins.indexOf(v)!==-1){alert("Taki PIN już istnieje!");return;}
-  pins.push(v);savePins();renderPins();
-  document.getElementById("newPin").value="";
-}
-function deletePin(p){
-  if(pins.length<=1){alert("Musi pozostać co najmniej jeden PIN!");return;}
-  pins=pins.filter(function(x){return x!==p;});savePins();renderPins();
-}
-function resetPins(){
-  pins=["1234"];savePins();renderPins();
-  alert("PIN-y zresetowane. Testowy PIN: 1234");
-}
-draw();
 </script>
-</body>
-</html>
+</body></html>

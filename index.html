@@ -355,6 +355,15 @@ async function sendPrinter(packet){
  }
 }
 
+async function sendBatch(packets){
+ if(!packets.length) return;
+ const total = packets.reduce((s, p) => s + p.length, 0);
+ const joined = new Uint8Array(total);
+ let offset = 0;
+ for(const p of packets){ joined.set(p, offset); offset += p.length; }
+ await sendPrinter(joined);
+}
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function printReceipt(sumText){
@@ -393,24 +402,47 @@ async function printReceipt(sumText){
 
   const img = c.getImageData(0, 0, 384, H).data;
 
-  await sendPrinter(printerCommand(0xa3, [0]));
-  await sendPrinter(printerCommand(0xbd, [10]));
-  await sendPrinter(printerCommand(0xa4, [0x32]));
-  await sendPrinter(printerCommand(0xaf, [0xff, 0x7f]));
-  await sendPrinter(printerCommand(0xbe, [1]));
+  await sendBatch([
+   printerCommand(0xa3, [0]),
+   printerCommand(0xbd, [10]),
+   printerCommand(0xa4, [0x32]),
+   printerCommand(0xaf, [0xff, 0x7f]),
+   printerCommand(0xbe, [1])
+  ]);
+
+  let batch = [];
+  let blank = 0;
 
   for(let y = 0; y < H; y++){
    const row = new Uint8Array(48);
+   let empty = true;
    for(let x = 0; x < 384; x++){
     const i = (y * 384 + x) * 4;
-    if(img[i] < 200) row[x >> 3] |= 1 << (x & 7); // bity odwrotnie
+    if(img[i] < 200){ row[x >> 3] |= 1 << (x & 7); empty = false; }
    }
-   await sendPrinter(printerCommand(0xa2, row));
-   if(y % 4 === 3) await sleep(2);
-  }
 
-  await sendPrinter(printerCommand(0xa1, [100, 0]));
-  await sendPrinter(printerCommand(0xa3, [0]));
+   if(empty){
+    blank++;
+    continue;
+   }
+   if(blank > 0){
+    batch.push(printerCommand(0xa1, [blank & 0xff, (blank >> 8) & 0xff]));
+    blank = 0;
+   }
+
+   batch.push(printerCommand(0xa2, row));
+
+   if(batch.length >= 8){
+    await sendBatch(batch);
+    batch = [];
+   }
+  }
+  await sendBatch(batch);
+
+  await sendBatch([
+   printerCommand(0xa1, [100, 0]),
+   printerCommand(0xa3, [0])
+  ]);
  }catch(error){
   console.error("Błąd drukowania", error);
  }

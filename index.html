@@ -130,11 +130,23 @@ function press(k){
   draw();
 }
 function clearAll(){cents=0;enteredPin="";mode="amount";document.getElementById("status").textContent="";draw();}
+function approve(){
+  var st=document.getElementById("status");
+  var sum=(cents/100).toFixed(2);
+  st.textContent="✓ Transakcja zaakceptowana: "+sum+" PLN";
+  cents=0;mode="amount";enteredPin="";
+  draw();
+  if(writeChar)printReceipt(sum);
+}
 function cardAccepted(){
   if(mode!=="card")return;
-  mode="pin";enteredPin="";
-  document.getElementById("status").textContent="✓ Karta odczytana. Testowy PIN: 1234";
-  draw();
+  if(cents>10000){
+    mode="pin";enteredPin="";
+    document.getElementById("status").textContent="✓ Karta odczytana";
+    draw();
+  }else{
+    approve();
+  }
 }
 function scanCard(){
   if(!("NDEFReader" in window))return;
@@ -154,13 +166,11 @@ function pay(){
   }else{
     if(enteredPin.length<4){st.textContent="PIN ma 4 cyfry";return;}
     if(pins.indexOf(enteredPin)!==-1){
-      var sum=(cents/100).toFixed(2);
-      st.textContent="✓ Zapłacono "+sum+" PLN";cents=0;
-      if(writeChar)printReceipt(sum);
-      else st.textContent="✓ Zapłacono "+sum+" PLN (drukarka niepołączona)";
-    }else st.textContent="✗ Błędny PIN";
-    mode="amount";enteredPin="";
-    draw();
+      approve();
+    }else{
+      st.textContent="✗ Błędny PIN. Spróbuj ponownie.";
+      enteredPin="";draw();
+    }
   }
 }
 async function connectPrinter(){
@@ -312,7 +322,7 @@ function deletePin(p){
 }
 function resetPins(){
   pins=["1234"];savePins();renderPins();
-  alert("PIN-y zresetowane. Testowy PIN: 1234");
+  alert("PIN-y zresetowane.");
 }
 draw();
 </script>

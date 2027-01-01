@@ -38,6 +38,7 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .cart{background:#0b1a2e;border:1px solid #22385a;border-radius:16px;padding:12px 16px;margin-bottom:14px}
 .cart div{display:flex;justify-content:space-between;padding:4px 0}
 .cart .tot{border-top:1px solid #22385a;font-weight:bold;color:#4ade80}
+.clearcart{width:100%;padding:14px;border:1px solid #c92f42;border-radius:14px;background:transparent;color:#ff8fa0;font-weight:bold;margin-bottom:14px}
 #successView{position:absolute;inset:0;background:linear-gradient(180deg,#0d2b1a,#071a10);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:10}
 #successView.hidden{display:none}.check{width:150px;height:150px}
 .check circle{fill:none;stroke:#4ade80;stroke-width:5;stroke-dasharray:440;stroke-dashoffset:440;animation:ci .6s forwards}
@@ -52,7 +53,8 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <div id="mainView">
 <h1 id="heading">Płatność</h1><div class="sub" id="sub">Wprowadź kwotę</div>
 <div id="kasaBox" class="hidden"><div class="products" id="grid"></div>
-<div class="cart hidden" id="cartBox"></div></div>
+<div class="cart hidden" id="cartBox"></div>
+<button class="clearcart hidden" id="clearCartBtn" onclick="clearAll()">✗ WYCZYŚĆ KOSZYK</button></div>
 <div class="box"><div class="lab" id="boxLabel">KWOTA TRANSAKCJI</div>
 <div class="amount" id="amount">0.00 <span>PLN</span></div>
 <div class="nfcicon hidden" id="nfcIcon">📶</div>
@@ -128,6 +130,8 @@ $("pinAmount").innerHTML=fmt(cents)+' <span>PLN</span>';
 $("pinDots").textContent="●".repeat(enteredPin.length)+"○".repeat(4-enteredPin.length);
 $("nfcIcon").className=mode==="card"?"nfcicon":"nfcicon hidden";
 $("kasaBox").className=kasaOn?"":"hidden";
+$("pad").style.display=kasaOn?"none":"grid";
+$("clearCartBtn").className=(kasaOn&&cart.length&&mode==="amount")?"clearcart":"clearcart hidden";
 if(mode==="amount"){$("heading").textContent=kasaOn?"Kasa":"Płatność";
 $("sub").textContent=kasaOn?"Wybierz produkty":"Wprowadź kwotę do zapłaty";
 $("boxLabel").textContent="KWOTA TRANSAKCJI";
@@ -155,7 +159,7 @@ var p=parseFloat($("prodPrice").value.replace(",","."));
 if(!n||isNaN(p)||p<=0){alert("Wpisz nazwę i cenę!");return}
 products.push({name:n,price:Math.round(p*100)});saveProducts();
 renderSettings();renderProducts();$("prodName").value="";$("prodPrice").value=""}
-function press(k){sKey();if(k==="C"){clearAll();return}
+function press(k){if(kasaOn)return;sKey();if(k==="C"){clearAll();return}
 if(mode==="amount"){if(k==="⌫")cents=Math.floor(cents/10);
 else if(cents<9999999)cents=cents*10+k}draw()}
 function pressPin(k){sKey();if(k==="C")enteredPin="";

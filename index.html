@@ -15,6 +15,7 @@ h1{margin:0;font-size:34px}h3{margin:22px 0 6px}.sub{color:#93a5bf;margin:8px 0 
 .amount{font-size:38px;margin-top:14px}.amount span{color:#93a5bf;font-size:22px}
 .dots{font-size:34px;letter-spacing:14px;min-height:44px;margin-top:14px}
 @keyframes p{50%{opacity:.3;transform:scale(1.08)}}
+@keyframes bounce{50%{transform:translateY(-14px)}}
 .status{color:#4ade80;min-height:22px;margin-top:8px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .pad button{padding:22px 0;font-size:24px;border:1px solid #22385a;border-radius:16px;background:#1a2c47;color:#fff}
@@ -49,12 +50,21 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .cardmenu{text-align:center}
 .bigcard{font-size:110px;margin:20px 0 6px;animation:p 1.2s infinite}
 .rings{font-size:44px;color:#4ade80;animation:p 1s infinite}
+#startView{text-align:center;padding-top:70px;cursor:pointer;min-height:70vh}
+#startView .hand{font-size:110px;animation:bounce 1.2s infinite}
+#startView h1{font-size:36px;line-height:1.25;margin-top:26px}
+#startView .sub{font-size:18px}
 </style></head><body>
 <div class="t">
 <div class="top"><div></div>
 <div class="title">NFC TERMINAL</div><div class="online">● ONLINE</div></div>
 <div class="demo">DEMO</div>
-<div id="mainView">
+<div id="startView" onclick="startShopping()">
+<div class="hand">👆</div>
+<h1>Dotknij ekranu<br>aby rozpocząć</h1>
+<div class="sub">Kasa samoobsługowa zaprasza 😊</div>
+</div>
+<div id="mainView" class="hidden">
 <h1 id="heading">Płatność</h1><div class="sub" id="sub">Wprowadź kwotę</div>
 <div id="kasaBox" class="hidden"><div class="products" id="grid"></div>
 <div class="cart hidden" id="cartBox"></div></div>
@@ -146,8 +156,16 @@ o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
 function sCard(){beep(1568,.12)}function sPin(){beep(1175,.12);beep(1175,.12,.18)}
 function sOk(){beep(1319,.14);beep(1760,.22,.15)}
 function sErr(){beep(220,.3);beep(185,.35,.15)}function sKey(){beep(880,.05)}
-function speak(t){try{var u=new SpeechSynthesisUtterance(t);
-u.lang="pl-PL";u.rate=0.95;u.volume=1;speechSynthesis.speak(u)}catch(e){}}
+function speak(t,kind){try{speechSynthesis.cancel();
+var u=new SpeechSynthesisUtterance(t);u.lang="pl-PL";u.volume=1;
+if(kind){u.pitch=1.25;u.rate=0.92;
+var vs=speechSynthesis.getVoices();
+for(var i=0;i<vs.length;i++){
+if(vs[i].lang.indexOf("pl")===0&&/female|woman|ewa|zosia|paulina/i.test(vs[i].name)){u.voice=vs[i];break}
+if(vs[i].lang.indexOf("pl")===0&&!u.voice)u.voice=vs[i]}}
+else{u.pitch=1;u.rate=0.95}
+speechSynthesis.speak(u)}catch(e){}}
+if("speechSynthesis" in window)speechSynthesis.getVoices();
 function sWarn(){beep(988,.15);beep(988,.15,.2);beep(988,.15,.4);
 setTimeout(function(){speak("Poczekaj na pomoc")},700)}
 function fmt(c){return(c/100).toFixed(2)}
@@ -193,9 +211,12 @@ function clearAll(){cents=0;cart=[];enteredPin="";mode="amount";
 $("status").textContent="";showMain();draw()}
 function staffClear(){cents=0;cart=[];mode="amount";showMain();sOk();
 $("status").textContent="✓ Koszyk wyczyszczony"}
-function hideAll(){["mainView","staffView","cardView","pinView","gateView","settingsView"].forEach(function(id){
+function hideAll(){["startView","mainView","staffView","cardView","pinView","gateView","settingsView"].forEach(function(id){
 $(id).classList.add("hidden")})}
 function showMain(){hideAll();$("mainView").classList.remove("hidden");draw()}
+function showStart(){hideAll();$("startView").classList.remove("hidden")}
+function startShopping(){startNfc();showMain();
+speak("Dzień dobry! Zeskanuj pierwszy artykuł.",true)}
 function showStaff(){hideAll();$("staffView").classList.remove("hidden");sCard();
 if(navigator.vibrate)navigator.vibrate(80)}
 function openCard(){mode="card";hideAll();
@@ -217,9 +238,9 @@ cents=0;cart=[];mode="amount";enteredPin="";showMain();
 $("successSum").textContent=sum+" PLN";
 var sv=$("successView");sv.classList.remove("hidden");
 var svg=sv.querySelector("svg");svg.parentNode.replaceChild(svg.cloneNode(true),svg);
-sOk();if(navigator.vibrate)navigator.vibrate(120);
-setTimeout(function(){sv.classList.add("hidden");
-$("status").textContent="✓ Transakcja zaakceptowana: "+sum+" PLN"},2200);
+sOk();speak("Dziękujemy za zakupy! Do zobaczenia.",true);
+if(navigator.vibrate)navigator.vibrate(120);
+setTimeout(function(){sv.classList.add("hidden");showStart()},2600);
 if(writeChar)printReceipt(sum,items)}
 function cardAccepted(){if(mode!=="card")return;mode="processing";sCard();
 $("cardStatus").textContent="✓ Karta odczytana";
@@ -231,7 +252,7 @@ var nfcStarted=false;
 function onNfc(id){
 if(mode==="card"){cardAccepted();return}
 if(!$("gateView").classList.contains("hidden")){checkBrelok(id);return}
-if(!$("mainView").classList.contains("hidden")){
+if(!$("mainView").classList.contains("hidden")||!$("startView").classList.contains("hidden")){
 if(!mainBrelok){mainBrelok=id;localStorage.setItem("mainBrelok",id);showStaff();return}
 if(id===mainBrelok)showStaff();
 else{$("status").textContent="✗ Ten brelok nie pasuje";sErr()}}}
@@ -307,39 +328,3 @@ $("status").textContent="✓ Koszyk wyczyszczony"}
 else if(gatePurpose==="assistant"){showMain();
 $("status").textContent="✓ Zweryfikowano. Możesz kontynuować."}
 else showSettings()}
-function checkBrelok(id){var st=$("gateStatus");
-if(!mainBrelok){mainBrelok=id;localStorage.setItem("mainBrelok",id);
-st.textContent="✓ Zapisano jako główny brelok";sOk();
-setTimeout(gateSuccess,700);return}
-if(id===mainBrelok){st.textContent="✓ Dostęp przyznany";sCard();
-setTimeout(gateSuccess,500)}
-else{st.textContent="✗ Ten brelok nie pasuje";sErr()}}
-function scanBrelok(){startNfc();
-$("gateStatus").textContent="Czekam na brelok..."}
-function resetBrelok(){mainBrelok="";localStorage.removeItem("mainBrelok");
-alert("Główny brelok usunięty. Przyłóż nowy na głównym ekranie.");showMain()}
-function savePins(){localStorage.setItem("pins",JSON.stringify(pins))}
-function showSettings(){hideAll();$("settingsView").classList.remove("hidden");renderSettings()}
-function renderSettings(){var t=$("kasaToggle");
-t.textContent=kasaOn?"🛒 KASA: WŁĄCZONA ✓":"🛒 KASA: WYŁĄCZONA";
-t.className=kasaOn?"small green":"small gray";
-$("productList").innerHTML="";
-products.forEach(function(p,i){var r=document.createElement("div");r.className="row";
-r.innerHTML="<span>"+p.name+" - "+fmt(p.price)+" PLN</span>";
-var d=document.createElement("button");d.textContent="Usuń";
-d.onclick=function(){products.splice(i,1);saveProducts();renderSettings();renderProducts()};
-r.appendChild(d);$("productList").appendChild(r)});
-$("pinList").innerHTML="";
-pins.forEach(function(p){var r=document.createElement("div");r.className="row";
-r.innerHTML="<span>PIN: "+p+"</span>";
-var d=document.createElement("button");d.textContent="Usuń";
-d.onclick=function(){deletePin(p)};r.appendChild(d);$("pinList").appendChild(r)})}
-function addPin(){var v=$("newPin").value.trim();
-if(!/^\d{4}$/.test(v)){alert("PIN musi mieć 4 cyfry!");return}
-if(pins.indexOf(v)!==-1){alert("Taki PIN już istnieje!");return}
-pins.push(v);savePins();renderSettings();$("newPin").value=""}
-function deletePin(p){if(pins.length<=1){alert("Musi zostać co najmniej jeden PIN!");return}
-pins=pins.filter(function(x){return x!==p});savePins();renderSettings()}
-function resetPins(){pins=["1234"];savePins();renderSettings();alert("PIN-y zresetowane.")}
-renderProducts();draw();
-</script></body></html>

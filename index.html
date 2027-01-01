@@ -347,19 +347,24 @@ function printerCommand(cmd, payload){
  return packet;
 }
 
-function joinPackets(packets){
+async function sendPrinter(packet){
+ if(printerChar.writeValueWithoutResponse){
+  await printerChar.writeValueWithoutResponse(packet);
+ }else{
+  await printerChar.writeValue(packet);
+ }
+}
+
+async function sendBatch(packets){
+ if(!packets.length) return;
  const total = packets.reduce((s, p) => s + p.length, 0);
  const joined = new Uint8Array(total);
  let offset = 0;
  for(const p of packets){ joined.set(p, offset); offset += p.length; }
- return joined;
+ await sendPrinter(joined);
 }
 
-function sendRaw(bytes){
- return printerChar.writeValueWithoutResponse
-  ? printerChar.writeValueWithoutResponse(bytes)
-  : printerChar.writeValue(bytes);
-}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function printReceipt(sumText){
  if(!printerChar) return;
@@ -394,15 +399,18 @@ async function printReceipt(sumText){
 
   const img = c.getImageData(0, 0, 384, H).data;
 
-  const packets = [
+  await sendBatch([
    printerCommand(0xa3, [0]),
-   printerCommand(0xbd, [1]),
+   printerCommand(0xbd, [10]),
    printerCommand(0xa4, [0x32]),
    printerCommand(0xaf, [0xff, 0x7f]),
    printerCommand(0xbe, [1])
-  ];
+  ]);
+  await sleep(50);
 
+  let batch = [];
   let blank = 0;
+
   for(let y = 0; y < H; y++){
    const row = new Uint8Array(48);
    let empty = true;
@@ -410,35 +418,27 @@ async function printReceipt(sumText){
     const i = (y * 384 + x) * 4;
     if(img[i] < 200){ row[x >> 3] |= 1 << (x & 7); empty = false; }
    }
+
    if(empty){ blank++; continue; }
    if(blank > 0){
-    packets.push(printerCommand(0xa1, [blank & 0xff, (blank >> 8) & 0xff]));
+    batch.push(printerCommand(0xa1, [blank & 0xff, (blank >> 8) & 0xff]));
     blank = 0;
    }
-   packets.push(printerCommand(0xa2, row));
-  }
-  packets.push(printerCommand(0xa1, [80, 0]));
-  packets.push(printerCommand(0xa3, [0]));
 
-  // paczki maks. 504 bajty = 9 linii
-  const chunks = [];
-  let current = [];
-  let size = 0;
-  for(const p of packets){
-   if(size + p.length > 504){
-    chunks.push(joinPackets(current));
-    current = [];
-    size = 0;
+   batch.push(printerCommand(0xa2, row));
+
+   if(batch.length >= 4){
+    await sendBatch(batch);
+    batch = [];
+    await sleep(6);
    }
-   current.push(p);
-   size += p.length;
   }
-  if(current.length) chunks.push(joinPackets(current));
+  await sendBatch(batch);
 
-  // wysyłaj 4 paczki naraz, bez czekania na każdą
-  for(let i = 0; i < chunks.length; i += 4){
-   await Promise.all(chunks.slice(i, i + 4).map(chunk => sendRaw(chunk)));
-  }
+  await sendBatch([
+   printerCommand(0xa1, [80, 0]),
+   printerCommand(0xa3, [0])
+  ]);
  }catch(error){
   console.error("Błąd drukowania", error);
  }

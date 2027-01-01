@@ -25,6 +25,8 @@ h1{margin:0;font-size:34px}h3{margin:22px 0 6px}.sub{color:#93a5bf;margin:8px 0 
 .printer{width:100%;padding:17px;border:1px solid #22385a;border-radius:16px;background:#12233d;color:#c7d3e6;margin-top:12px}
 .printer.on{color:#4ade80;border-color:#16a34a}.hidden{display:none!important}
 input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;background:#0b1a2e;color:#fff;font-size:18px;margin:10px 0}
+.check{display:flex;align-items:center;gap:12px;background:#1a2c47;border-radius:14px;padding:15px;margin-top:10px;font-size:16px}
+.check input{width:26px;height:26px;margin:0;accent-color:#2f7df6}
 .small{width:100%;padding:15px;border:0;border-radius:14px;margin-top:10px;font-size:15px}
 .bigbtn{width:100%;padding:24px;border:0;border-radius:18px;margin-top:14px;font-size:19px;font-weight:bold}
 .blue{background:#2f7df6;color:#fff}.gray{background:#1a2c47;color:#fff}
@@ -33,15 +35,18 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .row button{background:#c92f42;color:#fff;border:0;border-radius:9px;padding:8px 14px}
 .nfc{font-size:70px;text-align:center;margin:26px 0}.lock{font-size:54px;text-align:center}
 .products{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-.products button{padding:16px 8px;border:1px solid #22385a;border-radius:16px;background:#1d3557;color:#fff;font-size:15px}
+.products button{padding:16px 8px;border:1px solid #22385a;border-radius:16px;background:#1d3557;color:#fff;font-size:15px;position:relative}
 .products b{display:block;font-size:17px;margin-bottom:4px}.products span{color:#4ade80}
+.products .badge{position:absolute;top:6px;right:6px;background:#c92f42;color:#fff;border-radius:50%;width:34px;height:34px;line-height:34px;font-size:13px;font-weight:bold}
+.products .dep{display:block;color:#93a5bf;font-size:12px;margin-top:3px}
 .cart{background:#0b1a2e;border:1px solid #22385a;border-radius:16px;padding:12px 16px;margin-bottom:14px}
 .cart div{display:flex;justify-content:space-between;padding:4px 0}
 .cart .tot{border-top:1px solid #22385a;font-weight:bold;color:#4ade80}
+.cart .dep{color:#93a5bf;font-size:13px}
 #successView{position:absolute;inset:0;background:linear-gradient(180deg,#0d2b1a,#071a10);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:10}
-#successView.hidden{display:none!important}.check{width:150px;height:150px}
-.check circle{fill:none;stroke:#4ade80;stroke-width:5;stroke-dasharray:440;stroke-dashoffset:440;animation:ci .6s forwards}
-.check path{fill:none;stroke:#4ade80;stroke-width:8;stroke-linecap:round;stroke-dasharray:120;stroke-dashoffset:120;animation:ti .4s .45s forwards}
+#successView.hidden{display:none!important}.check2{width:150px;height:150px}
+.check2 circle{fill:none;stroke:#4ade80;stroke-width:5;stroke-dasharray:440;stroke-dashoffset:440;animation:ci .6s forwards}
+.check2 path{fill:none;stroke:#4ade80;stroke-width:8;stroke-linecap:round;stroke-dasharray:120;stroke-dashoffset:120;animation:ti .4s .45s forwards}
 @keyframes ci{to{stroke-dashoffset:0}}@keyframes ti{to{stroke-dashoffset:0}}
 .st{font-size:30px;font-weight:bold;margin-top:24px}.ss{font-size:24px;color:#4ade80;margin-top:10px}
 .warn{background:#3a2a05;border:1px solid #f59e0b;border-radius:20px;padding:24px;text-align:center;margin:18px 0}
@@ -106,8 +111,8 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 </div>
 <div id="gateView" class="hidden">
 <div id="warnBox" class="warn hidden">
-<div class="big">⚠️</div><h2>Pozwij asystenta</h2>
-<div>Wymagana weryfikacja pracownika.<br>Skanowanie wstrzymane.</div></div>
+<div class="big" id="warnIcon">⚠️</div><h2 id="warnTitle">Pozwij asystenta</h2>
+<div id="warnText">Wymagana weryfikacja pracownika.<br>Skanowanie wstrzymane.</div></div>
 <h1 id="gateTitle">Ustawienia</h1><div class="sub" id="gateText"></div>
 <div class="nfc">📶</div>
 <div class="status" id="gateStatus" style="text-align:center"></div>
@@ -122,6 +127,8 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <div id="productList"></div>
 <input id="prodName" placeholder="Nazwa produktu, np. Cola">
 <input id="prodPrice" inputmode="decimal" placeholder="Cena, np. 5.50">
+<label class="check"><input type="checkbox" id="prodAdult"> 🔞 Produkt 18+</label>
+<label class="check"><input type="checkbox" id="prodDeposit"> ♻️ Kaucja 0.50 zł</label>
 <button class="small blue" onclick="addProduct()">Dodaj produkt</button>
 <h3>🔒 PIN-y</h3><div id="pinList"></div>
 <input id="newPin" inputmode="numeric" maxlength="4" placeholder="Nowy PIN, 4 cyfry">
@@ -131,7 +138,7 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="small gray" onclick="showMain()">← Wróć</button>
 </div>
 <div id="successView" class="hidden">
-<svg class="check" viewBox="0 0 150 150"><circle cx="75" cy="75" r="68"></circle>
+<svg class="check2" viewBox="0 0 150 150"><circle cx="75" cy="75" r="68"></circle>
 <path d="M45 78 L68 100 L108 52"></path></svg>
 <div class="st">Transakcja<br>zaakceptowana</div>
 <div class="ss" id="successSum"></div></div>
@@ -142,7 +149,7 @@ var cents=0,mode="amount",enteredPin="",writeChar=null,cart=[],gatePurpose="sett
 var pins=JSON.parse(localStorage.getItem("pins")||'["1234"]');
 var mainBrelok=localStorage.getItem("mainBrelok")||"";
 var kasaOn=localStorage.getItem("kasaOn")==="1";
-var products=JSON.parse(localStorage.getItem("products")||'[{"name":"Cola","price":550},{"name":"Woda","price":300},{"name":"Chipsy","price":700},{"name":"Czekolada","price":450}]');
+var products=JSON.parse(localStorage.getItem("products")||'[{"name":"Cola","price":550,"deposit":true},{"name":"Woda","price":300,"deposit":true},{"name":"Chipsy","price":700},{"name":"Piwo","price":450,"adult":true,"deposit":true}]');
 function makePad(id,h){[1,2,3,4,5,6,7,8,9,"C",0,"⌫"].forEach(function(k){
 var b=document.createElement("button");b.textContent=k;if(k==="C")b.className="c";
 b.onclick=function(){h(k)};$(id).appendChild(b)})}
@@ -181,16 +188,21 @@ $("sub").textContent=kasaOn?"Wybierz produkty":"Wprowadź kwotę do zapłaty";
 renderCart()}
 function renderProducts(){$("grid").innerHTML="";
 products.forEach(function(p){var b=document.createElement("button");
-b.innerHTML="<b>"+p.name+"</b><span>"+fmt(p.price)+" PLN</span>";
+b.innerHTML=(p.adult?'<div class="badge">18+</div>':"")+"<b>"+p.name+"</b><span>"+fmt(p.price)+" PLN</span>"+
+(p.deposit?'<span class="dep">+ kaucja 0.50</span>':"");
 b.onclick=function(){addToCart(p)};$("grid").appendChild(b)})}
 function addToCart(p){if(mode!=="amount")return;sKey();
-cart.push(p);cents+=p.price;draw();
-if(cart.length>=2&&Math.random()<0.15){
+var item={name:p.name,price:p.price,deposit:!!p.deposit,adult:!!p.adult};
+cart.push(item);cents+=p.price+(p.deposit?50:0);draw();
+if(p.adult){setTimeout(function(){openGate("adult")},450)}
+else if(cart.length>=2&&Math.random()<0.15){
 setTimeout(function(){openGate("assistant")},450)}}
 function renderCart(){var box=$("cartBox");
 if(!kasaOn||!cart.length){box.className="cart hidden";return}
 box.className="cart";var h="";
-cart.forEach(function(p){h+="<div><span>"+p.name+"</span><span>"+fmt(p.price)+"</span></div>"});
+cart.forEach(function(p){
+h+="<div><span>"+p.name+(p.adult?" 🔞":"")+"</span><span>"+fmt(p.price)+"</span></div>";
+if(p.deposit)h+='<div class="dep"><span>&nbsp;&nbsp;♻️ Kaucja</span><span>0.50</span></div>'});
 box.innerHTML=h+'<div class="tot"><span>RAZEM</span><span>'+fmt(cents)+' PLN</span></div>'}
 function toggleKasa(){kasaOn=!kasaOn;localStorage.setItem("kasaOn",kasaOn?"1":"0");
 cart=[];cents=0;renderSettings();draw()}
@@ -198,8 +210,11 @@ function saveProducts(){localStorage.setItem("products",JSON.stringify(products)
 function addProduct(){var n=$("prodName").value.trim();
 var p=parseFloat($("prodPrice").value.replace(",","."));
 if(!n||isNaN(p)||p<=0){alert("Wpisz nazwę i cenę!");return}
-products.push({name:n,price:Math.round(p*100)});saveProducts();
-renderSettings();renderProducts();$("prodName").value="";$("prodPrice").value=""}
+products.push({name:n,price:Math.round(p*100),
+adult:$("prodAdult").checked,deposit:$("prodDeposit").checked});
+saveProducts();renderSettings();renderProducts();
+$("prodName").value="";$("prodPrice").value="";
+$("prodAdult").checked=false;$("prodDeposit").checked=false}
 function press(k){if(kasaOn)return;sKey();if(k==="C"){clearAll();return}
 if(mode==="amount"){if(k==="⌫")cents=Math.floor(cents/10);
 else if(cents<9999999)cents=cents*10+k}draw()}
@@ -292,7 +307,9 @@ else await writeChar.writeValue(ch);
 await new Promise(function(r){setTimeout(r,25)})}}
 async function printReceipt(sum,items){try{
 var lines=["NFC TERMINAL","DEMO","------------------------"];
-if(items.length){items.forEach(function(p){lines.push(p.name+"  "+fmt(p.price))});
+if(items.length){items.forEach(function(p){
+lines.push(p.name+"  "+fmt(p.price));
+if(p.deposit)lines.push("  Kaucja  0.50")});
 lines.push("------------------------")}
 lines=lines.concat(["RAZEM:","      "+sum+" PLN","","Status: ZAPŁACONO",
 "------------------------","Dziękujemy!"]);
@@ -311,23 +328,31 @@ await send(packet(0xa1,[0x60,0]));await send(packet(0xbe,[1]));
 function openGate(purpose){gatePurpose=purpose;hideAll();
 $("gateView").classList.remove("hidden");
 $("gateStatus").textContent="";
-$("warnBox").className=purpose==="assistant"?"warn":"warn hidden";
-$("gateBack").className=purpose==="assistant"?"small gray hidden":"small gray";
-$("gateTitle").textContent=purpose==="clear"?"Wyczyść koszyk":
-purpose==="assistant"?"":"Ustawienia";
+var warn=(purpose==="assistant"||purpose==="adult");
+$("warnBox").className=warn?"warn":"warn hidden";
+$("gateBack").className=warn?"small gray hidden":"small gray";
+if(purpose==="adult"){$("warnIcon").textContent="🔞";
+$("warnTitle").textContent="Produkt 18+";
+$("warnText").innerHTML="Wymagane potwierdzenie wieku.<br>Pozwij asystenta."}
+else{$("warnIcon").textContent="⚠️";
+$("warnTitle").textContent="Pozwij asystenta";
+$("warnText").innerHTML="Wymagana weryfikacja pracownika.<br>Skanowanie wstrzymane."}
+$("gateTitle").textContent=purpose==="clear"?"Wyczyść koszyk":warn?"":"Ustawienia";
 $("gateText").textContent=!mainBrelok?
 "Pierwsze uruchomienie: przyłóż brelok, stanie się głównym.":
 purpose==="clear"?"Aby wyczyścić koszyk, przyłóż główny brelok.":
+purpose==="adult"?"Asystent: przyłóż główny brelok, aby potwierdzić wiek.":
 purpose==="assistant"?"Asystent: przyłóż główny brelok, aby kontynuować.":
 "Przyłóż główny brelok. Inne nie zadziałają.";
-if(purpose==="assistant"){sWarn();if(navigator.vibrate)navigator.vibrate([150,80,150])}
+if(warn){sWarn();if(navigator.vibrate)navigator.vibrate([150,80,150])}
 else sPin()}
 function gateSuccess(){
 if(gatePurpose==="clear"){cents=0;cart=[];mode="amount";showMain();
 $("status").textContent="✓ Koszyk wyczyszczony"}
-else if(gatePurpose==="assistant"){showMain();
+else if(gatePurpose==="assistant"||gatePurpose==="adult"){showMain();
 $("status").textContent="✓ Zweryfikowano. Możesz kontynuować."}
-else showSettings()}function checkBrelok(id){var st=$("gateStatus");
+else showSettings()}
+function checkBrelok(id){var st=$("gateStatus");
 if(!mainBrelok){mainBrelok=id;localStorage.setItem("mainBrelok",id);
 st.textContent="✓ Zapisano jako główny brelok";sOk();
 setTimeout(gateSuccess,700);return}
@@ -345,7 +370,8 @@ t.textContent=kasaOn?"🛒 KASA: WŁĄCZONA ✓":"🛒 KASA: WYŁĄCZONA";
 t.className=kasaOn?"small green":"small gray";
 $("productList").innerHTML="";
 products.forEach(function(p,i){var r=document.createElement("div");r.className="row";
-r.innerHTML="<span>"+p.name+" - "+fmt(p.price)+" PLN</span>";
+r.innerHTML="<span>"+p.name+" - "+fmt(p.price)+" PLN"+
+(p.adult?" 🔞":"")+(p.deposit?" ♻️":"")+"</span>";
 var d=document.createElement("button");d.textContent="Usuń";
 d.onclick=function(){products.splice(i,1);saveProducts();renderSettings();renderProducts()};
 r.appendChild(d);$("productList").appendChild(r)});

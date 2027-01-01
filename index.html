@@ -48,6 +48,9 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .warn{background:#3a2a05;border:1px solid #f59e0b;border-radius:20px;padding:24px;text-align:center;margin:18px 0}
 .warn .big{font-size:64px;animation:p 1s infinite}
 .warn h2{color:#fbbf24;margin:12px 0 6px;font-size:28px}
+.cardmenu{text-align:center}
+.bigcard{font-size:110px;margin:20px 0 6px;animation:p 1.2s infinite}
+.rings{font-size:44px;letter-spacing:6px;color:#4ade80;animation:p 1s infinite}
 </style></head><body>
 <div class="t">
 <div class="top"><button class="gear" onclick="openGate('settings')">⚙</button>
@@ -58,13 +61,22 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <div id="kasaBox" class="hidden"><div class="products" id="grid"></div>
 <div class="cart hidden" id="cartBox"></div>
 <button class="clearcart hidden" id="clearCartBtn" onclick="openGate('clear')">🔒 WYCZYŚĆ KOSZYK</button></div>
-<div class="box"><div class="lab" id="boxLabel">KWOTA TRANSAKCJI</div>
+<div class="box"><div class="lab">KWOTA TRANSAKCJI</div>
 <div class="amount" id="amount">0.00 <span>PLN</span></div>
-<div class="nfcicon hidden" id="nfcIcon">📶</div>
 <div class="status" id="status"></div></div>
 <div class="pad" id="pad"></div>
-<button class="pay" id="payBtn" onclick="pay()">PRZEJDŹ DO PŁATNOŚCI →</button>
+<button class="pay" onclick="pay()">PRZEJDŹ DO PŁATNOŚCI →</button>
 <button class="printer" id="printerBtn" onclick="connectPrinter()">🖨 POŁĄCZ DRUKARKĘ</button>
+</div>
+<div id="cardView" class="hidden cardmenu">
+<h1>Przyłóż kartę</h1>
+<div class="sub">Zbliż kartę lub brelok do telefonu</div>
+<div class="bigcard">💳</div><div class="rings">📶</div>
+<div class="box" style="margin-top:20px"><div class="lab">DO ZAPŁATY</div>
+<div class="amount" id="cardAmount"></div>
+<div class="status" id="cardStatus">Czekam na kartę...</div></div>
+<button class="pay" onclick="cardAccepted()">DEMO: PRZYŁÓŻ KARTĘ 💳</button>
+<button class="cancel" onclick="cancelCard()">✗ ANULUJ</button>
 </div>
 <div id="pinView" class="hidden">
 <div class="lock">🔒</div><h1 style="text-align:center">Wpisz PIN</h1>
@@ -133,20 +145,14 @@ function sWarn(){beep(988,.15);beep(988,.15,.2);beep(988,.15,.4)}
 function fmt(c){return(c/100).toFixed(2)}
 function draw(){
 $("amount").innerHTML=fmt(cents)+' <span>PLN</span>';
+$("cardAmount").innerHTML=fmt(cents)+' <span>PLN</span>';
 $("pinAmount").innerHTML=fmt(cents)+' <span>PLN</span>';
 $("pinDots").textContent="●".repeat(enteredPin.length)+"○".repeat(4-enteredPin.length);
-$("nfcIcon").className=mode==="card"?"nfcicon":"nfcicon hidden";
 $("kasaBox").className=kasaOn?"":"hidden";
 $("pad").style.display=kasaOn?"none":"grid";
 $("clearCartBtn").className=(kasaOn&&cart.length&&mode==="amount")?"clearcart":"clearcart hidden";
-if(mode==="amount"){$("heading").textContent=kasaOn?"Kasa":"Płatność";
+$("heading").textContent=kasaOn?"Kasa":"Płatność";
 $("sub").textContent=kasaOn?"Wybierz produkty":"Wprowadź kwotę do zapłaty";
-$("boxLabel").textContent="KWOTA TRANSAKCJI";
-$("payBtn").textContent="PRZEJDŹ DO PŁATNOŚCI →"}
-else{$("heading").textContent="Przyłóż kartę";
-$("sub").textContent="Zbliż kartę lub brelok do telefonu";
-$("boxLabel").textContent="CZEKAM NA KARTĘ...";
-$("payBtn").textContent="DEMO: PRZYŁÓŻ KARTĘ 💳"}
 renderCart()}
 function renderProducts(){$("grid").innerHTML="";
 products.forEach(function(p){var b=document.createElement("button");
@@ -178,9 +184,14 @@ else if(enteredPin.length<4)enteredPin+=k;draw();
 if(enteredPin.length===4)setTimeout(confirmPin,250)}
 function clearAll(){cents=0;cart=[];enteredPin="";mode="amount";
 $("status").textContent="";showMain();draw()}
-function hideAll(){["mainView","pinView","gateView","settingsView"].forEach(function(id){
+function hideAll(){["mainView","cardView","pinView","gateView","settingsView"].forEach(function(id){
 $(id).classList.add("hidden")})}
 function showMain(){hideAll();$("mainView").classList.remove("hidden");draw()}
+function openCard(){mode="card";hideAll();
+$("cardView").classList.remove("hidden");
+$("cardStatus").textContent="Czekam na kartę...";draw();scanCard()}
+function cancelCard(){sErr();mode="amount";showMain();
+$("status").textContent="✗ Płatność anulowana"}
 function openPin(){mode="pin";enteredPin="";hideAll();
 $("pinView").classList.remove("hidden");$("pinStatus").textContent="";
 draw();setTimeout(sPin,200)}
@@ -200,14 +211,14 @@ setTimeout(function(){sv.classList.add("hidden");
 $("status").textContent="✓ Transakcja zaakceptowana: "+sum+" PLN"},2200);
 if(writeChar)printReceipt(sum,items)}
 function cardAccepted(){if(mode!=="card")return;mode="processing";sCard();
-if(cents>10000)setTimeout(openPin,400);else setTimeout(approve,350)}
+$("cardStatus").textContent="✓ Karta odczytana";
+if(cents>10000)setTimeout(openPin,500);else setTimeout(approve,450)}
 function scanCard(){if(!("NDEFReader" in window))return;
 var r=new NDEFReader();r.scan().then(function(){
 r.onreading=function(){cardAccepted()}}).catch(function(){})}
-function pay(){if(mode==="amount"){
-if(cents<=0){$("status").textContent=kasaOn?"Wybierz produkt":"Najpierw wpisz kwotę";sErr();return}
-mode="card";$("status").textContent="Przyłóż kartę do telefonu...";draw();scanCard()}
-else if(mode==="card")cardAccepted()}
+function pay(){if(cents<=0){
+$("status").textContent=kasaOn?"Wybierz produkt":"Najpierw wpisz kwotę";sErr();return}
+openCard()}
 async function connectPrinter(){var btn=$("printerBtn");
 try{btn.textContent="🖨 ŁĄCZENIE...";
 var dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,
@@ -305,9 +316,4 @@ d.onclick=function(){deletePin(p)};r.appendChild(d);$("pinList").appendChild(r)}
 function addPin(){var v=$("newPin").value.trim();
 if(!/^\d{4}$/.test(v)){alert("PIN musi mieć 4 cyfry!");return}
 if(pins.indexOf(v)!==-1){alert("Taki PIN już istnieje!");return}
-pins.push(v);savePins();renderSettings();$("newPin").value=""}
-function deletePin(p){if(pins.length<=1){alert("Musi zostać co najmniej jeden PIN!");return}
-pins=pins.filter(function(x){return x!==p});savePins();renderSettings()}
-function resetPins(){pins=["1234"];savePins();renderSettings();alert("PIN-y zresetowane.")}
-renderProducts();draw();
-</script></body></html>
+pins.push(v);savePins();renderSettings();$("newPin").value=

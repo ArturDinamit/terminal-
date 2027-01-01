@@ -15,7 +15,6 @@ h1{margin:0;font-size:34px}h3{margin:22px 0 6px}.sub{color:#93a5bf;margin:8px 0 
 .lab{color:#93a5bf;letter-spacing:2px;font-size:13px}
 .amount{font-size:38px;margin-top:14px}.amount span{color:#93a5bf;font-size:22px}
 .dots{font-size:34px;letter-spacing:14px;min-height:44px;margin-top:14px}
-.nfcicon{font-size:56px;margin-top:6px;animation:p 1s infinite}
 @keyframes p{50%{opacity:.3;transform:scale(1.08)}}
 .status{color:#4ade80;min-height:22px;margin-top:8px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
@@ -50,7 +49,7 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .warn h2{color:#fbbf24;margin:12px 0 6px;font-size:28px}
 .cardmenu{text-align:center}
 .bigcard{font-size:110px;margin:20px 0 6px;animation:p 1.2s infinite}
-.rings{font-size:44px;letter-spacing:6px;color:#4ade80;animation:p 1s infinite}
+.rings{font-size:44px;color:#4ade80;animation:p 1s infinite}
 </style></head><body>
 <div class="t">
 <div class="top"><button class="gear" onclick="openGate('settings')">⚙</button>
@@ -141,7 +140,10 @@ o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
 function sCard(){beep(1568,.12)}function sPin(){beep(1175,.12);beep(1175,.12,.18)}
 function sOk(){beep(1319,.14);beep(1760,.22,.15)}
 function sErr(){beep(220,.3);beep(185,.35,.15)}function sKey(){beep(880,.05)}
-function sWarn(){beep(988,.15);beep(988,.15,.2);beep(988,.15,.4)}
+function speak(t){try{var u=new SpeechSynthesisUtterance(t);
+u.lang="pl-PL";u.rate=0.95;u.volume=1;speechSynthesis.speak(u)}catch(e){}}
+function sWarn(){beep(988,.15);beep(988,.15,.2);beep(988,.15,.4);
+setTimeout(function(){speak("Poczekaj na pomoc")},700)}
 function fmt(c){return(c/100).toFixed(2)}
 function draw(){
 $("amount").innerHTML=fmt(cents)+' <span>PLN</span>';

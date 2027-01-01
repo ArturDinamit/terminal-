@@ -1,0 +1,382 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFC Payment Terminal</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#10141d;color:white;
+ font-family:Arial,sans-serif;
+ min-height:100vh;display:flex;
+ align-items:center;justify-content:center;padding:15px
+}
+.terminal{
+ width:100%;max-width:390px;min-height:650px;
+ background:#1b2230;border:1px solid #303b4e;
+ border-radius:27px;padding:22px;
+ box-shadow:0 20px 70px #0008;
+ position:relative;overflow:hidden
+}
+.top{display:flex;align-items:center;justify-content:space-between}
+.settings{
+ background:#303b4e;border:0;color:white;
+ width:43px;height:43px;border-radius:13px;
+ font-size:22px;cursor:pointer
+}
+.brand{font-size:13px;color:#8e9bb0;letter-spacing:2px}
+.status{color:#56d69a;font-size:12px}
+h1{font-size:25px;margin:27px 0 7px}
+.sub{color:#8e9bb0;font-size:13px}
+.amount{
+ margin-top:25px;background:#111925;
+ border:1px solid #303b4e;border-radius:17px;
+ padding:20px;text-align:center
+}
+.amount small{color:#8e9bb0}
+.money{font-size:39px;font-weight:bold;margin-top:8px}
+.money span{font-size:20px;color:#9aa8bb}
+.keypad{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:10px;margin-top:20px
+}
+.key{
+ height:55px;border:0;border-radius:13px;
+ background:#303b4e;color:white;font-size:21px;
+ cursor:pointer
+}
+.key:active{background:#50627c}
+.key.special{background:#26364b;color:#69b8ff}
+.mainbtn{
+ width:100%;border:0;border-radius:14px;
+ padding:17px;background:#3985ef;color:white;
+ font-size:16px;font-weight:bold;margin-top:20px;
+ cursor:pointer
+}
+.secondary{
+ background:#303b4e;color:white;
+ width:100%;border:0;border-radius:12px;
+ padding:13px;margin-top:10px;cursor:pointer
+}
+.screen{display:none}
+.screen.active{display:block}
+.center{text-align:center}
+.nfc{
+ font-size:75px;margin:35px 0 15px;
+ animation:pulse 1.5s infinite
+}
+@keyframes pulse{
+ 50%{transform:scale(1.08);opacity:.7}
+}
+.message{color:#9eacc0;line-height:1.5;font-size:14px}
+.pin-dots{font-size:30px;letter-spacing:9px;margin:25px}
+.pin-input{
+ text-align:center;font-size:25px;letter-spacing:7px;
+ background:#111925;color:white;border:1px solid #43536b;
+ padding:15px;border-radius:12px;width:100%
+}
+.admin-list{margin-top:15px}
+.pin-item{
+ background:#111925;padding:12px;border-radius:10px;
+ display:flex;justify-content:space-between;margin-top:8px
+}
+.delete{background:#a83b48;color:white;border:0;
+ border-radius:8px;padding:7px 12px}
+.back{background:none;color:#9eacc0;border:0;
+ font-size:15px;padding:12px 0;cursor:pointer}
+.result-icon{font-size:65px;margin:30px}
+.footer{color:#64748b;font-size:11px;text-align:center;margin-top:22px}
+</style>
+</head>
+<body>
+
+<div class="terminal">
+ <div class="top">
+  <button class="settings" onclick="show('adminLogin')">⚙</button>
+  <div class="brand">NFC TERMINAL</div>
+  <div class="status">● ONLINE</div>
+ </div>
+
+ <!-- SUMA -->
+ <section id="home" class="screen active">
+  <h1>Płatność</h1>
+  <div class="sub">Wprowadź kwotę do zapłaty</div>
+
+  <div class="amount">
+   <small>KWOTA TRANSAKCJI</small>
+   <div class="money"><span id="amount">0.00</span> <span>PLN</span></div>
+  </div>
+
+  <div class="keypad">
+   <button class="key" onclick="digit('1')">1</button>
+   <button class="key" onclick="digit('2')">2</button>
+   <button class="key" onclick="digit('3')">3</button>
+   <button class="key" onclick="digit('4')">4</button>
+   <button class="key" onclick="digit('5')">5</button>
+   <button class="key" onclick="digit('6')">6</button>
+   <button class="key" onclick="digit('7')">7</button>
+   <button class="key" onclick="digit('8')">8</button>
+   <button class="key" onclick="digit('9')">9</button>
+   <button class="key special" onclick="clearAmount()">C</button>
+   <button class="key" onclick="digit('0')">0</button>
+   <button class="key special" onclick="backspace()">⌫</button>
+  </div>
+  <button class="mainbtn" onclick="startPayment()">PRZEJDŹ DO PŁATNOŚCI →</button>
+ </section>
+
+ <!-- NFC -->
+ <section id="nfc" class="screen center">
+  <h1>Przyłóż kartę</h1>
+  <div class="nfc">📳</div>
+  <div class="message">Przyłóż kartę lub telefon do czytnika NFC</div>
+  <div class="money" style="font-size:28px;margin:25px">
+   <span id="nfcAmount">0.00</span> PLN
+  </div>
+  <button class="mainbtn" onclick="tapCard()">📡 SYMULUJ PRZYŁOŻENIE KARTY</button>
+  <button class="secondary" onclick="show('home')">Anuluj</button>
+ </section>
+
+ <!-- PIN -->
+ <section id="pinScreen" class="screen center">
+  <h1>Weryfikacja PIN</h1>
+  <div class="message">Wprowadź PIN karty</div>
+  <div style="margin-top:25px">
+   <input id="pinInput" class="pin-input" type="password"
+    readonly placeholder="••••" maxlength="8">
+  </div>
+  <div class="keypad">
+   <button class="key" onclick="pinDigit('1')">1</button>
+   <button class="key" onclick="pinDigit('2')">2</button>
+   <button class="key" onclick="pinDigit('3')">3</button>
+   <button class="key" onclick="pinDigit('4')">4</button>
+   <button class="key" onclick="pinDigit('5')">5</button>
+   <button class="key" onclick="pinDigit('6')">6</button>
+   <button class="key" onclick="pinDigit('7')">7</button>
+   <button class="key" onclick="pinDigit('8')">8</button>
+   <button class="key" onclick="pinDigit('9')">9</button>
+   <button class="key special" onclick="clearPin()">C</button>
+   <button class="key" onclick="pinDigit('0')">0</button>
+   <button class="key special" onclick="removePinDigit()">⌫</button>
+  </div>
+  <button class="mainbtn" onclick="checkPin()">POTWIERDŹ</button>
+  <button class="secondary" onclick="show('nfc')">Wróć</button>
+ </section>
+
+ <!-- ADMIN LOGIN -->
+ <section id="adminLogin" class="screen">
+  <button class="back" onclick="show('home')">← Wróć</button>
+  <h1>Administracja</h1>
+  <div class="message">Wprowadź kod administratora</div>
+  <input id="adminCode" class="pin-input" type="password"
+   readonly placeholder="••••">
+  <div class="keypad">
+   <button class="key" onclick="adminDigit('1')">1</button>
+   <button class="key" onclick="adminDigit('2')">2</button>
+   <button class="key" onclick="adminDigit('3')">3</button>
+   <button class="key" onclick="adminDigit('4')">4</button>
+   <button class="key" onclick="adminDigit('5')">5</button>
+   <button class="key" onclick="adminDigit('6')">6</button>
+   <button class="key" onclick="adminDigit('7')">7</button>
+   <button class="key" onclick="adminDigit('8')">8</button>
+   <button class="key" onclick="adminDigit('9')">9</button>
+   <button class="key special" onclick="clearAdmin()">C</button>
+   <button class="key" onclick="adminDigit('0')">0</button>
+   <button class="key special" onclick="adminBack()">⌫</button>
+  </div>
+  <button class="mainbtn" onclick="loginAdmin()">ZALOGUJ</button>
+ </section>
+
+ <!-- ADMIN PANEL -->
+ <section id="adminPanel" class="screen">
+  <button class="back" onclick="show('home')">← Wyjdź</button>
+  <h1>⚙ Ustawienia</h1>
+  <div class="message">Zarządzanie testowymi kodami PIN</div>
+  <button class="mainbtn" onclick="addPin()">＋ DODAJ PIN</button>
+  <div class="admin-list" id="pinList"></div>
+  <div class="footer">Ustawienia zapisują się w tej przeglądarce.</div>
+ </section>
+
+ <!-- RESULT -->
+ <section id="result" class="screen center">
+  <div class="result-icon" id="resultIcon">✓</div>
+  <h1 id="resultTitle">Gotowe</h1>
+  <div class="message" id="resultMessage"></div>
+  <button class="mainbtn" onclick="newPayment()">NOWA TRANSAKCJA</button>
+ </section>
+
+ <div class="footer">PAYMENT TERMINAL • DEMO VERSION 1.0</div>
+</div>
+
+<script>
+let amount = "";
+let enteredPin = "";
+let adminValue = "";
+let needPin = false;
+
+// Testowe kody PIN
+let pins = JSON.parse(localStorage.getItem("demoPins") || '["1234"]');
+
+function savePins(){
+ localStorage.setItem("demoPins",JSON.stringify(pins));
+}
+
+function show(id){
+ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+}
+
+function updateAmount(){
+ document.getElementById("amount").textContent =
+ (Number(amount)/100).toFixed(2);
+}
+
+function digit(n){
+ if(amount.length>=8)return;
+ amount+=n;
+ updateAmount();
+}
+
+function clearAmount(){
+ amount="";
+ updateAmount();
+}
+
+function backspace(){
+ amount=amount.slice(0,-1);
+ updateAmount();
+}
+
+function startPayment(){
+ if(!amount || Number(amount)===0){
+  alert("Wprowadź kwotę!");
+  return;
+ }
+ document.getElementById("nfcAmount").textContent=
+ (Number(amount)/100).toFixed(2);
+ show("nfc");
+}
+
+function tapCard(){
+ // Losowa symulacja żądania PIN
+ needPin=Math.random()<0.5;
+ if(needPin){
+  enteredPin="";
+  document.getElementById("pinInput").value="";
+  show("pinScreen");
+ }else{
+  success();
+ }
+}
+
+function pinDigit(n){
+ if(enteredPin.length<8)enteredPin+=n;
+ document.getElementById("pinInput").value="•".repeat(enteredPin.length);
+}
+
+function clearPin(){
+ enteredPin="";
+ document.getElementById("pinInput").value="";
+}
+
+function removePinDigit(){
+ enteredPin=enteredPin.slice(0,-1);
+ document.getElementById("pinInput").value="•".repeat(enteredPin.length);
+}
+
+function checkPin(){
+ if(pins.includes(enteredPin)){
+  success();
+ }else{
+  alert("Nieprawidłowy PIN!");
+  clearPin();
+ }
+}
+
+function success(){
+ document.getElementById("resultIcon").textContent="✓";
+ document.getElementById("resultTitle").textContent="Zakończono";
+ document.getElementById("resultMessage").textContent=
+ "Symulacja płatności zakończona. Kwota: "+
+ (Number(amount)/100).toFixed(2)+" PLN";
+ show("result");
+}
+
+function newPayment(){
+ amount="";
+ enteredPin="";
+ updateAmount();
+ show("home");
+}
+
+// ADMIN
+function adminDigit(n){
+ if(adminValue.length<8)adminValue+=n;
+ document.getElementById("adminCode").value="•".repeat(adminValue.length);
+}
+function clearAdmin(){
+ adminValue="";
+ document.getElementById("adminCode").value="";
+}
+function adminBack(){
+ adminValue=adminValue.slice(0,-1);
+ document.getElementById("adminCode").value="•".repeat(adminValue.length);
+}
+
+function loginAdmin(){
+ if(adminValue==="9989"){
+  clearAdmin();
+  renderPins();
+  show("adminPanel");
+ }else{
+  alert("Błędny kod administratora!");
+  clearAdmin();
+ }
+}
+
+function addPin(){
+ let p=prompt("Wpisz nowy testowy PIN (4–8 cyfr):");
+ if(p===null)return;
+ if(!/^[0-9]{4,8}$/.test(p)){
+  alert("PIN musi mieć 4–8 cyfr!");
+  return;
+ }
+ if(pins.includes(p)){
+  alert("Ten PIN już istnieje!");
+  return;
+ }
+ pins.push(p);
+ savePins();
+ renderPins();
+}
+
+function deletePin(p){
+ if(pins.length<=1){
+  alert("Musi pozostać przynajmniej jeden PIN.");
+  return;
+ }
+ pins=pins.filter(x=>x!==p);
+ savePins();
+ renderPins();
+}
+
+function renderPins(){
+ let list=document.getElementById("pinList");
+ list.innerHTML="<h3>Lista PIN-ów</h3>";
+ pins.forEach(p=>{
+  let item=document.createElement("div");
+  item.className="pin-item";
+  let label=document.createElement("span");
+  label.textContent="PIN ••••";
+  let btn=document.createElement("button");
+  btn.className="delete";
+  btn.textContent="Usuń";
+  btn.onclick=()=>deletePin(p);
+  item.append(label,btn);
+  list.appendChild(item);
+ });
+}
+</script>
+</body>
+</html>

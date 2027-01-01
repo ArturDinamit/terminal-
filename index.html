@@ -20,6 +20,7 @@ h1{margin:0;font-size:34px}
 .amount{font-size:38px;margin-top:14px}
 .amount span{color:#93a5bf;font-size:22px}
 .dots{font-size:30px;letter-spacing:10px;min-height:40px;margin-top:10px}
+.nfcicon{font-size:56px;margin-top:6px}
 .status{color:#4ade80;min-height:22px;margin-top:8px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .pad button{padding:22px 0;font-size:24px;border:1px solid #22385a;border-radius:16px;background:#1a2c47;color:#fff;cursor:pointer}
@@ -54,6 +55,7 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
     <div class="box">
       <div class="boxlabel" id="boxLabel">KWOTA TRANSAKCJI</div>
       <div class="amount" id="amount">0.00 <span>PLN</span></div>
+      <div class="nfcicon hidden" id="nfcIcon">📶</div>
       <div class="dots" id="dots"></div>
       <div class="status" id="status"></div>
     </div>
@@ -98,28 +100,57 @@ var pad=document.getElementById("pad");
 function draw(){
   document.getElementById("amount").innerHTML=(cents/100).toFixed(2)+' <span>PLN</span>';
   document.getElementById("dots").textContent="●".repeat(enteredPin.length);
-  document.getElementById("heading").textContent=mode==="pin"?"Wpisz PIN":"Płatność";
-  document.getElementById("sub").textContent=mode==="pin"?"Potwierdź płatność kodem PIN":"Wprowadź kwotę do zapłaty";
-  document.getElementById("boxLabel").textContent=mode==="pin"?"KOD PIN":"KWOTA TRANSAKCJI";
-  document.getElementById("payBtn").textContent=mode==="pin"?"POTWIERDŹ PIN ✓":"PRZEJDŹ DO PŁATNOŚCI →";
+  document.getElementById("nfcIcon").className=mode==="card"?"nfcicon":"nfcicon hidden";
+  if(mode==="amount"){
+    document.getElementById("heading").textContent="Płatność";
+    document.getElementById("sub").textContent="Wprowadź kwotę do zapłaty";
+    document.getElementById("boxLabel").textContent="KWOTA TRANSAKCJI";
+    document.getElementById("payBtn").textContent="PRZEJDŹ DO PŁATNOŚCI →";
+  }else if(mode==="card"){
+    document.getElementById("heading").textContent="Przyłóż kartę";
+    document.getElementById("sub").textContent="Zbliż kartę lub brelok do telefonu";
+    document.getElementById("boxLabel").textContent="CZEKAM NA KARTĘ...";
+    document.getElementById("payBtn").textContent="DEMO: PRZYŁÓŻ KARTĘ 💳";
+  }else{
+    document.getElementById("heading").textContent="Wpisz PIN";
+    document.getElementById("sub").textContent="Potwierdź płatność kodem PIN";
+    document.getElementById("boxLabel").textContent="KOD PIN";
+    document.getElementById("payBtn").textContent="POTWIERDŹ PIN ✓";
+  }
 }
 function press(k){
   if(k==="C"){clearAll();return;}
   if(mode==="amount"){
     if(k==="⌫")cents=Math.floor(cents/10);
     else if(cents<9999999)cents=cents*10+k;
-  }else{
+  }else if(mode==="pin"){
     if(k==="⌫")enteredPin=enteredPin.slice(0,-1);
     else if(enteredPin.length<4)enteredPin+=k;
   }
   draw();
 }
 function clearAll(){cents=0;enteredPin="";mode="amount";document.getElementById("status").textContent="";draw();}
+function cardAccepted(){
+  if(mode!=="card")return;
+  mode="pin";enteredPin="";
+  document.getElementById("status").textContent="✓ Karta odczytana. Testowy PIN: 1234";
+  draw();
+}
+function scanCard(){
+  if(!("NDEFReader" in window))return;
+  var reader=new NDEFReader();
+  reader.scan().then(function(){
+    reader.onreading=function(){cardAccepted();};
+  }).catch(function(){});
+}
 function pay(){
   var st=document.getElementById("status");
   if(mode==="amount"){
     if(cents<=0){st.textContent="Najpierw wpisz kwotę";return;}
-    mode="pin";enteredPin="";st.textContent="Testowy PIN: 1234";
+    mode="card";st.textContent="Przyłóż kartę do telefonu...";
+    draw();scanCard();
+  }else if(mode==="card"){
+    cardAccepted();
   }else{
     if(enteredPin.length<4){st.textContent="PIN ma 4 cyfry";return;}
     if(pins.indexOf(enteredPin)!==-1){
@@ -129,8 +160,8 @@ function pay(){
       else st.textContent="✓ Zapłacono "+sum+" PLN (drukarka niepołączona)";
     }else st.textContent="✗ Błędny PIN";
     mode="amount";enteredPin="";
+    draw();
   }
-  draw();
 }
 async function connectPrinter(){
   var btn=document.getElementById("printerBtn");

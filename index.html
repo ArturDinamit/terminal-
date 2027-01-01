@@ -132,7 +132,6 @@ function pay(){
   }
   draw();
 }
-/* ===== DRUKARKA X18 ===== */
 async function connectPrinter(){
   var btn=document.getElementById("printerBtn");
   var st=document.getElementById("status");
@@ -209,7 +208,7 @@ async function printReceipt(sum){
     for(var y=0;y<cv.height;y++){
       var line=new Array(48).fill(0);
       for(var x=0;x<384;x++){
-        if(img[(y*384+x)*4]<128)line[x>>3]|=(0x80>>(x&7));
+        if(img[(y*384+x)*4]<128)line[(383-x)>>3]|=(0x80>>((383-x)&7));
       }
       await send(packet(0xa2,line));
     }
@@ -218,7 +217,6 @@ async function printReceipt(sum){
     st.textContent="✓ Paragon wydrukowany";
   }catch(e){st.textContent="Błąd druku: "+e.message;}
 }
-/* ===== BRELOK / USTAWIENIA ===== */
 function hideAll(){
   ["mainView","gateView","settingsView"].forEach(function(id){
     document.getElementById(id).classList.add("hidden");});

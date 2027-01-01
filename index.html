@@ -205,7 +205,7 @@ async function printReceipt(sum){
     await send(packet(0xbe,[0x00]));
     await send(packet(0xa4,[0x32]));
     await send(packet(0xaf,[0xaf,0x00]));
-    for(var y=0;y<cv.height;y++){
+    for(var y=cv.height-1;y>=0;y--){
       var line=new Array(48).fill(0);
       for(var x=0;x<384;x++){
         if(img[(y*384+x)*4]<128)line[(383-x)>>3]|=(0x80>>((383-x)&7));

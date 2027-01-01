@@ -79,7 +79,6 @@ h1{font-size:25px;margin:27px 0 7px}
   <div class="nfc">📳</div>
   <div class="message" id="nfcMessage">Przyłóż kartę lub telefon do czytnika NFC</div>
   <div class="money" style="font-size:28px;margin:25px"><span id="nfcAmount">0.00</span> PLN</div>
-  <button class="mainbtn" onclick="tapCard()">📡 SYMULUJ PRZYŁOŻENIE KARTY</button>
   <button class="secondary" onclick="cancelPayment()">Anuluj</button>
  </section>
 
@@ -178,7 +177,7 @@ async function startPayment(){
 async function startNFC(){
  const msg = document.getElementById("nfcMessage");
  if(!("NDEFReader" in window)){
-  msg.textContent = "NFC nie działa w tej przeglądarce. Potrzebny Chrome na Androidzie i https://. Użyj symulacji.";
+  msg.textContent = "NFC nie działa w tej przeglądarce. Potrzebny Chrome na Androidzie i https://";
   return;
  }
  try{

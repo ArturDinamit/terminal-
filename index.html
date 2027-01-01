@@ -59,6 +59,11 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 #startView .hand{font-size:110px;animation:bounce 1.2s infinite}
 #startView h1{font-size:36px;line-height:1.25;margin-top:26px}
 #startView .sub{font-size:18px}
+.atmcard{background:linear-gradient(135deg,#2f7df6,#7c3aed);border-radius:20px;padding:24px;margin:18px 0}
+.atmcard .lab{color:#dbeafe}
+.atmcard .amount{color:#fff}.atmcard .amount span{color:#dbeafe}
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.quick button{padding:16px 0;border:1px solid #22385a;border-radius:14px;background:#1a2c47;color:#fff;font-size:16px;font-weight:bold}
 </style></head><body>
 <div class="t">
 <div class="top"><div></div>
@@ -122,7 +127,9 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="small gray hidden" id="gateBack" onclick="showMain()">← Wróć</button>
 </div>
 <div id="settingsView" class="hidden">
-<h1>Ustawienia</h1><h3>🛒 Tryb kasy</h3>
+<h1>Ustawienia</h1>
+<button class="bigbtn blue" onclick="showAtm()">🏧 BANKOMAT</button>
+<h3>🛒 Tryb kasy</h3>
 <button class="small gray" id="kasaToggle" onclick="toggleKasa()"></button>
 <div id="productList"></div>
 <input id="prodName" placeholder="Nazwa produktu, np. Cola">
@@ -137,6 +144,22 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="small red" onclick="resetBrelok()">Zmień główny brelok</button>
 <button class="small gray" onclick="showMain()">← Wróć</button>
 </div>
+<div id="atmView" class="hidden">
+<div class="lock">🏧</div>
+<h1 style="text-align:center">Bankomat</h1>
+<div class="atmcard"><div class="lab">💳 SALDO KARTY</div>
+<div class="amount" id="atmBalance"></div></div>
+<div class="sub">Doładuj kartę:</div>
+<div class="quick">
+<button onclick="topUp(1000)">+10 zł</button>
+<button onclick="topUp(5000)">+50 zł</button>
+<button onclick="topUp(10000)">+100 zł</button>
+</div>
+<input id="topUpAmount" inputmode="decimal" placeholder="Inna kwota, np. 25.50">
+<button class="small green" onclick="topUpCustom()">💰 DOŁADUJ</button>
+<div class="status" id="atmStatus" style="text-align:center"></div>
+<button class="small gray" onclick="showSettings()">← Wróć do ustawień</button>
+</div>
 <div id="successView" class="hidden">
 <svg class="check2" viewBox="0 0 150 150"><circle cx="75" cy="75" r="68"></circle>
 <path d="M45 78 L68 100 L108 52"></path></svg>
@@ -149,7 +172,9 @@ var cents=0,mode="amount",enteredPin="",writeChar=null,cart=[],gatePurpose="sett
 var pins=JSON.parse(localStorage.getItem("pins")||'["1234"]');
 var mainBrelok=localStorage.getItem("mainBrelok")||"";
 var kasaOn=localStorage.getItem("kasaOn")==="1";
+var balance=parseInt(localStorage.getItem("balance")||"50000",10);
 var products=JSON.parse(localStorage.getItem("products")||'[{"name":"Cola","price":550,"deposit":true},{"name":"Woda","price":300,"deposit":true},{"name":"Chipsy","price":700},{"name":"Piwo","price":450,"adult":true,"deposit":true}]');
+function saveBalance(){localStorage.setItem("balance",String(balance))}
 function makePad(id,h){[1,2,3,4,5,6,7,8,9,"C",0,"⌫"].forEach(function(k){
 var b=document.createElement("button");b.textContent=k;if(k==="C")b.className="c";
 b.onclick=function(){h(k)};$(id).appendChild(b)})}
@@ -180,6 +205,7 @@ function draw(){
 $("amount").innerHTML=fmt(cents)+' <span>PLN</span>';
 $("cardAmount").innerHTML=fmt(cents)+' <span>PLN</span>';
 $("pinAmount").innerHTML=fmt(cents)+' <span>PLN</span>';
+$("atmBalance").innerHTML=fmt(balance)+' <span>PLN</span>';
 $("pinDots").textContent="●".repeat(enteredPin.length)+"○".repeat(4-enteredPin.length);
 $("kasaBox").className=kasaOn?"":"hidden";
 $("pad").style.display=kasaOn?"none":"grid";
@@ -226,7 +252,7 @@ function clearAll(){cents=0;cart=[];enteredPin="";mode="amount";ageVerified=fals
 $("status").textContent="";showMain();draw()}
 function staffClear(){cents=0;cart=[];mode="amount";ageVerified=false;showMain();sOk();
 $("status").textContent="✓ Koszyk wyczyszczony"}
-function hideAll(){["startView","mainView","staffView","cardView","pinView","gateView","settingsView"].forEach(function(id){
+function hideAll(){["startView","mainView","staffView","cardView","pinView","gateView","settingsView","atmView"].forEach(function(id){
 $(id).classList.add("hidden")})}
 function showMain(){hideAll();$("mainView").classList.remove("hidden");draw()}
 function showStart(){hideAll();$("startView").classList.remove("hidden")}
@@ -234,6 +260,13 @@ function startShopping(){ageVerified=false;startNfc();showMain();
 speak("Dzień dobry! Zeskanuj pierwszy artykuł.",true)}
 function showStaff(){hideAll();$("staffView").classList.remove("hidden");sCard();
 if(navigator.vibrate)navigator.vibrate(80)}
+function showAtm(){hideAll();$("atmView").classList.remove("hidden");
+$("atmStatus").textContent="";draw()}
+function topUp(amount){balance+=amount;saveBalance();draw();sOk();
+$("atmStatus").textContent="✓ Doładowano "+fmt(amount)+" PLN. Saldo: "+fmt(balance)+" PLN"}
+function topUpCustom(){var p=parseFloat($("topUpAmount").value.replace(",","."));
+if(isNaN(p)||p<=0){$("atmStatus").textContent="Wpisz kwotę!";sErr();return}
+topUp(Math.round(p*100));$("topUpAmount").value=""}
 function openCard(){mode="card";hideAll();
 $("cardView").classList.remove("hidden");
 $("cardStatus").textContent="Czekam na kartę...";draw()}
@@ -248,9 +281,14 @@ function confirmPin(){if(mode!=="pin")return;
 if(enteredPin.length<4){$("pinStatus").textContent="PIN ma 4 cyfry";sErr();return}
 if(pins.indexOf(enteredPin)!==-1){mode="processing";approve()}
 else{$("pinStatus").textContent="✗ Błędny PIN";sErr();enteredPin="";draw()}}
-function approve(){var sum=fmt(cents),items=cart.slice();
+function approve(){
+if(cents>balance){mode="amount";showMain();sErr();
+speak("Brak środków na karcie.");
+$("status").textContent="✗ Brak środków! Saldo: "+fmt(balance)+" PLN";return}
+balance-=cents;saveBalance();
+var sum=fmt(cents),items=cart.slice();
 cents=0;cart=[];mode="amount";enteredPin="";ageVerified=false;showMain();
-$("successSum").textContent=sum+" PLN";
+$("successSum").innerHTML=sum+" PLN<br><small>Saldo: "+fmt(balance)+" PLN</small>";
 var sv=$("successView");sv.classList.remove("hidden");
 var svg=sv.querySelector("svg");svg.parentNode.replaceChild(svg.cloneNode(true),svg);
 sOk();speak("Dziękujemy za zakupy! Do zobaczenia.",true);
@@ -311,8 +349,8 @@ if(items.length){items.forEach(function(p){
 lines.push(p.name+"  "+fmt(p.price));
 if(p.deposit)lines.push("  Kaucja  0.50")});
 lines.push("------------------------")}
-lines=lines.concat(["RAZEM:","      "+sum+" PLN","","Status: ZAPŁACONO",
-"------------------------","Dziękujemy!"]);
+lines=lines.concat(["RAZEM:","      "+sum+" PLN","Saldo: "+fmt(balance)+" PLN",
+"","Status: ZAPŁACONO","------------------------","Dziękujemy!"]);
 var cv=document.createElement("canvas");cv.width=384;cv.height=lines.length*44+30;
 var ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,384,cv.height);
 ctx.fillStyle="#000";ctx.textAlign="center";ctx.font="bold 28px Arial";

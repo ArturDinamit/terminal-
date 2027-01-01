@@ -123,9 +123,10 @@ h1{font-size:25px;margin:27px 0 7px}
  </section>
 
  <section id="adminLogin" class="screen">
-  <button class="back" onclick="show('home')">← Wróć</button>
+  <button class="back" onclick="stopNFC();show('home')">← Wróć</button>
   <h1>Administracja</h1>
-  <div class="message">Wprowadź kod administratora</div>
+  <div class="message" id="adminMessage">Wprowadź kod administratora albo przyłóż brelok</div>
+  <button class="printerbtn" onclick="loginWithFob()">🔑 PRZYŁÓŻ BRELOK</button>
   <input id="adminCode" class="pin-input" type="password" readonly placeholder="••••">
   <div class="keypad">
    <button class="key" onclick="adminDigit('1')">1</button>
@@ -145,9 +146,11 @@ h1{font-size:25px;margin:27px 0 7px}
  </section>
 
  <section id="adminPanel" class="screen">
-  <button class="back" onclick="show('home')">← Wyjdź</button>
+  <button class="back" onclick="stopNFC();show('home')">← Wyjdź</button>
   <h1>⚙ Ustawienia</h1>
   <div class="message">Zarządzanie testowymi kodami PIN</div>
+  <button class="printerbtn" id="fobBtn" onclick="setAdminFob()">🔑 USTAW BRELOK</button>
+  <div class="message" id="fobStatus" style="margin-top:8px"></div>
   <button class="mainbtn" onclick="addPin()">＋ DODAJ PIN</button>
   <div class="admin-list" id="pinList"></div>
   <div class="footer">Ustawienia zapisują się w tej przeglądarce.</div>
@@ -186,6 +189,7 @@ function savePins(){ localStorage.setItem("demoPins", JSON.stringify(pins)); }
 function show(id){
  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
  document.getElementById(id).classList.add("active");
+ if(id === "adminPanel") updateFobStatus();
 }
 
 function updateAmount(){
@@ -202,32 +206,33 @@ async function startPayment(){
  await startNFC();
 }
 
-async function startNFC(){
- const msg = document.getElementById("nfcMessage");
+async function scanNFCOnce(onRead, onError){
  if(!("NDEFReader" in window)){
-  msg.textContent = "NFC nie działa w tej przeglądarce. Potrzebny Chrome na Androidzie i https://";
+  onError("NFC nie działa w tej przeglądarce. Potrzebny Chrome na Androidzie i https://");
   return;
  }
  try{
-  if(nfcAbort) nfcAbort.abort();
+  stopNFC();
   nfcAbort = new AbortController();
   const reader = new NDEFReader();
   await reader.scan({ signal: nfcAbort.signal });
-  msg.textContent = "NFC włączone. Przyłóż kartę lub brelok do tyłu telefonu.";
-
   reader.onreading = (event) => {
-   console.log("UID:", event.serialNumber);
    stopNFC();
-   tapCard();
+   onRead(event.serialNumber || "");
   };
-  reader.onreadingerror = () => {
-   msg.textContent = "Nie udało się odczytać. Przyłóż jeszcze raz, powoli.";
-  };
+  reader.onreadingerror = () => onError("Nie udało się odczytać. Przyłóż jeszcze raz, powoli.");
  }catch(error){
-  if(error.name !== "AbortError"){
-   msg.textContent = "Włącz NFC w telefonie i zezwól przeglądarce na NFC.";
-  }
+  if(error.name !== "AbortError") onError("Włącz NFC w telefonie i zezwól przeglądarce na NFC.");
  }
+}
+
+async function startNFC(){
+ const msg = document.getElementById("nfcMessage");
+ msg.textContent = "Przyłóż kartę lub brelok do tyłu telefonu.";
+ await scanNFCOnce(
+  (uid) => { console.log("UID:", uid); tapCard(); },
+  (text) => { msg.textContent = text; }
+ );
 }
 
 function stopNFC(){
@@ -253,6 +258,9 @@ function playPinSound(){
 }
 function playSuccessSound(){
  try{ beep(880, 0, 0.14); beep(1320, 0.15, 0.14); }catch(e){}
+}
+function playErrorSound(){
+ try{ beep(220, 0, 0.18); beep(220, 0.25, 0.18); }catch(e){}
 }
 
 function tapCard(){
@@ -281,6 +289,60 @@ function checkPin(){
  if(pins.includes(enteredPin)){ success(); }
  else{ alert("Nieprawidłowy PIN!"); clearPin(); }
 }
+
+/* ===== BRELOK ADMINISTRATORA ===== */
+function updateFobStatus(){
+ const uid = localStorage.getItem("adminFobUid");
+ document.getElementById("fobStatus").textContent = uid
+  ? "Brelok ustawiony: " + uid
+  : "Brelok jeszcze nie ustawiony";
+ document.getElementById("fobBtn").textContent = uid
+  ? "🔑 ZMIEŃ BRELOK"
+  : "🔑 USTAW BRELOK";
+}
+
+async function setAdminFob(){
+ document.getElementById("fobStatus").textContent = "Przyłóż swój brelok do tyłu telefonu...";
+ await scanNFCOnce(
+  (uid) => {
+   if(!uid){
+    playErrorSound();
+    document.getElementById("fobStatus").textContent = "Ten brelok nie pokazuje numeru. Spróbuj inny.";
+    return;
+   }
+   localStorage.setItem("adminFobUid", uid);
+   playSuccessSound();
+   updateFobStatus();
+  },
+  (text) => { document.getElementById("fobStatus").textContent = text; }
+ );
+}
+
+async function loginWithFob(){
+ const saved = localStorage.getItem("adminFobUid");
+ const msg = document.getElementById("adminMessage");
+ if(!saved){
+  msg.textContent = "Brelok nie jest jeszcze ustawiony. Najpierw wejdź kodem i ustaw go w ustawieniach.";
+  playErrorSound();
+  return;
+ }
+ msg.textContent = "Przyłóż brelok administratora do tyłu telefonu...";
+ await scanNFCOnce(
+  (uid) => {
+   if(uid && uid === saved){
+    playSuccessSound();
+    clearAdmin();
+    renderPins();
+    show("adminPanel");
+   }else{
+    playErrorSound();
+    msg.textContent = "To nie jest brelok administratora!";
+   }
+  },
+  (text) => { msg.textContent = text; }
+ );
+}
+/* ===== KONIEC BRELOKA ===== */
 
 /* ===== DRUKARKA X6h ===== */
 async function connectPrinter(){
@@ -427,10 +489,10 @@ async function printReceipt(sumText){
 
    batch.push(printerCommand(0xa2, row));
 
-   if(batch.length >= 4){
+   if(batch.length >= 8){
     await sendBatch(batch);
     batch = [];
-    await sleep(6);
+    await sleep(5);
    }
   }
   await sendBatch(batch);
@@ -484,22 +546,4 @@ function deletePin(p){
  if(pins.length <= 1){ alert("Musi pozostać przynajmniej jeden PIN."); return; }
  pins = pins.filter(x => x !== p); savePins(); renderPins();
 }
-function renderPins(){
- let list = document.getElementById("pinList");
- list.innerHTML = "<h3>Lista PIN-ów</h3>";
- pins.forEach(p => {
-  let item = document.createElement("div");
-  item.className = "pin-item";
-  let label = document.createElement("span");
-  label.textContent = "PIN ••••";
-  let btn = document.createElement("button");
-  btn.className = "delete";
-  btn.textContent = "Usuń";
-  btn.onclick = () => deletePin(p);
-  item.append(label, btn);
-  list.appendChild(item);
- });
-}
-</script>
-</body>
-</html>
+fun

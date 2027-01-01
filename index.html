@@ -25,6 +25,7 @@ h1{font-size:25px;margin:27px 0 7px}
 .key.special{background:#26364b;color:#69b8ff}
 .mainbtn{width:100%;border:0;border-radius:14px;padding:17px;background:#3985ef;color:white;font-size:16px;font-weight:bold;margin-top:20px;cursor:pointer}
 .secondary{background:#303b4e;color:white;width:100%;border:0;border-radius:12px;padding:13px;margin-top:10px;cursor:pointer}
+.printerbtn{background:#26364b;color:#69b8ff;width:100%;border:1px solid #35506e;border-radius:12px;padding:13px;margin-top:10px;cursor:pointer;font-weight:bold}
 .screen{display:none}
 .screen.active{display:block}
 .center{text-align:center}
@@ -88,6 +89,7 @@ h1{font-size:25px;margin:27px 0 7px}
    <button class="key special" onclick="backspace()">⌫</button>
   </div>
   <button class="mainbtn" onclick="startPayment()">PRZEJDŹ DO PŁATNOŚCI →</button>
+  <button class="printerbtn" id="printerBtn" onclick="connectPrinter()">🖨 POŁĄCZ DRUKARKĘ</button>
  </section>
 
  <section id="nfc" class="screen center">
@@ -175,6 +177,8 @@ let adminValue = "";
 let needPin = false;
 let nfcAbort = null;
 let resultTimer = null;
+let printerChar = null;
+let printerDevice = null;
 let pins = JSON.parse(localStorage.getItem("demoPins") || '["1234"]');
 
 function savePins(){ localStorage.setItem("demoPins", JSON.stringify(pins)); }
@@ -244,19 +248,11 @@ function beep(freq, start, duration){
  osc.start(ctx.currentTime + start);
  osc.stop(ctx.currentTime + start + duration + 0.02);
 }
-
 function playPinSound(){
- try{
-  beep(660, 0, 0.14);
-  beep(660, 0.22, 0.14);
- }catch(e){}
+ try{ beep(660, 0, 0.14); beep(660, 0.22, 0.14); }catch(e){}
 }
-
 function playSuccessSound(){
- try{
-  beep(880, 0, 0.14);
-  beep(1320, 0.15, 0.14);
- }catch(e){}
+ try{ beep(880, 0, 0.14); beep(1320, 0.15, 0.14); }catch(e){}
 }
 
 function tapCard(){
@@ -286,11 +282,148 @@ function checkPin(){
  else{ alert("Nieprawidłowy PIN!"); clearPin(); }
 }
 
+/* ===== DRUKARKA X6h ===== */
+async function connectPrinter(){
+ const btn = document.getElementById("printerBtn");
+ if(!navigator.bluetooth){
+  alert("Brak Web Bluetooth. Potrzebny Chrome na Androidzie i https://");
+  return;
+ }
+ try{
+  btn.textContent = "🖨 ŁĄCZENIE...";
+  printerDevice = await navigator.bluetooth.requestDevice({
+   filters: [{ namePrefix: "X6h" }],
+   optionalServices: [0xae30, 0xae00, 0xaf30]
+  });
+  const server = await printerDevice.gatt.connect();
+
+  printerChar = null;
+  for(const uuid of [0xae30, 0xae00, 0xaf30]){
+   try{
+    const service = await server.getPrimaryService(uuid);
+    printerChar = await service.getCharacteristic(0xae01);
+    if(printerChar) break;
+   }catch(e){}
+  }
+  if(!printerChar) throw new Error("Nie znaleziono charakterystyki ae01");
+
+  printerDevice.addEventListener("gattserverdisconnected", () => {
+   printerChar = null;
+   btn.textContent = "🖨 POŁĄCZ DRUKARKĘ";
+  });
+
+  btn.textContent = "🖨 DRUKARKA POŁĄCZONA ✓";
+ }catch(error){
+  console.error(error);
+  printerChar = null;
+  btn.textContent = "🖨 POŁĄCZ DRUKARKĘ";
+  if(error.name !== "NotFoundError") alert("Nie udało się połączyć z drukarką: " + error.message);
+ }
+}
+
+function crc8(data){
+ let crc = 0;
+ for(const byte of data){
+  crc ^= byte;
+  for(let i = 0; i < 8; i++){
+   crc = (crc & 0x80) ? ((crc << 1) ^ 0x07) & 0xff : (crc << 1) & 0xff;
+  }
+ }
+ return crc;
+}
+
+function printerCommand(cmd, payload){
+ const data = new Uint8Array(payload);
+ const packet = new Uint8Array(6 + data.length + 2);
+ packet[0] = 0x51;
+ packet[1] = 0x78;
+ packet[2] = cmd;
+ packet[3] = 0x00;
+ packet[4] = data.length & 0xff;
+ packet[5] = (data.length >> 8) & 0xff;
+ packet.set(data, 6);
+ packet[6 + data.length] = crc8(data);
+ packet[7 + data.length] = 0xff;
+ return packet;
+}
+
+async function sendPrinter(packet){
+ if(printerChar.writeValueWithoutResponse){
+  await printerChar.writeValueWithoutResponse(packet);
+ }else{
+  await printerChar.writeValue(packet);
+ }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function printReceipt(sumText){
+ if(!printerChar) return;
+ try{
+  const canvas = document.createElement("canvas");
+  canvas.width = 384;
+  canvas.height = 460;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "white";
+  c.fillRect(0, 0, 384, 460);
+  c.fillStyle = "black";
+  c.textAlign = "center";
+
+  c.font = "bold 44px Arial";
+  c.fillText("DEMO", 192, 55);
+  c.font = "bold 34px Arial";
+  c.fillText("PARAGON", 192, 105);
+  c.font = "24px Arial";
+  c.fillText(new Date().toLocaleString("pl-PL"), 192, 150);
+
+  c.fillRect(20, 175, 344, 3);
+
+  c.font = "28px Arial";
+  c.fillText("Płatność NFC", 192, 225);
+  c.font = "bold 52px Arial";
+  c.fillText(sumText + " PLN", 192, 290);
+
+  c.fillRect(20, 320, 344, 3);
+
+  c.font = "bold 34px Arial";
+  c.fillText("Dziękujemy!", 192, 380);
+  c.font = "22px Arial";
+  c.fillText("NFC TERMINAL DEMO", 192, 420);
+
+  const img = c.getImageData(0, 0, 384, 460).data;
+
+  await sendPrinter(printerCommand(0xa3, [0]));
+  await sendPrinter(printerCommand(0xa4, [0x32]));
+  await sendPrinter(printerCommand(0xaf, [0x00, 0x5d])); // energia 24000
+  await sendPrinter(printerCommand(0xbe, [1]));
+  await sleep(50);
+
+  for(let y = 0; y < 460; y++){
+   const row = new Uint8Array(48);
+   for(let x = 0; x < 384; x++){
+    const i = (y * 384 + x) * 4;
+    const dark = img[i] < 128;
+    if(dark) row[x >> 3] |= 0x80 >> (x & 7);
+   }
+   await sendPrinter(printerCommand(0xa2, row));
+   await sleep(8);
+  }
+
+  await sendPrinter(printerCommand(0xa1, [120, 0])); // wysuń papier
+  await sendPrinter(printerCommand(0xa3, [0]));
+ }catch(error){
+  console.error("Błąd drukowania", error);
+ }
+}
+/* ===== KONIEC DRUKARKI ===== */
+
 function success(){
  playSuccessSound();
+ const sumText = (Number(amount)/100).toFixed(2);
  document.getElementById("resultMessage").textContent =
-  "Płatność zakończona. Kwota: " + (Number(amount)/100).toFixed(2) + " PLN";
+  "Płatność zakończona. Kwota: " + sumText + " PLN";
  show("result");
+ printReceipt(sumText);
  clearTimeout(resultTimer);
  resultTimer = setTimeout(newPayment, 10000);
 }

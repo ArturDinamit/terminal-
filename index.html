@@ -14,6 +14,7 @@ body{margin:0;background:#050b16;display:flex;justify-content:center;padding:14p
 .online{color:#4ade80;font-size:13px}
 .demo{background:#c92f42;border-radius:14px;text-align:center;padding:14px;letter-spacing:5px;font-weight:bold;margin:18px 0 22px}
 h1{margin:0;font-size:34px}
+h3{margin:22px 0 6px}
 .sub{color:#93a5bf;margin:8px 0 20px}
 .box{background:#0b1a2e;border:1px solid #22385a;border-radius:20px;padding:24px;text-align:center;margin-bottom:18px}
 .boxlabel{color:#93a5bf;letter-spacing:2px;font-size:13px}
@@ -37,10 +38,18 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .blue{background:#2f7df6;color:#fff}
 .gray{background:#1a2c47;color:#fff}
 .red{background:#c92f42;color:#fff}
+.green{background:#16a34a;color:#fff}
 .pinrow{display:flex;justify-content:space-between;align-items:center;background:#1a2c47;padding:12px 16px;border-radius:14px;margin-top:10px}
 .pinrow button{background:#c92f42;color:#fff;border:0;border-radius:9px;padding:8px 14px;cursor:pointer}
 .nfc{font-size:70px;text-align:center;margin:26px 0}
 .lock{font-size:54px;text-align:center;margin:10px 0}
+.products{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.products button{padding:16px 8px;border:1px solid #22385a;border-radius:16px;background:#1d3557;color:#fff;font-size:15px;cursor:pointer}
+.products button b{display:block;font-size:17px;margin-bottom:4px}
+.products button span{color:#4ade80}
+.cart{background:#0b1a2e;border:1px solid #22385a;border-radius:16px;padding:12px 16px;margin-bottom:14px;font-size:15px}
+.cart div{display:flex;justify-content:space-between;padding:4px 0}
+.cart .total{border-top:1px solid #22385a;margin-top:6px;padding-top:8px;font-weight:bold;color:#4ade80}
 #successView{position:absolute;inset:0;background:linear-gradient(180deg,#0d2b1a,#071a10);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:10}
 #successView.hidden{display:none}
 .checkwrap{width:150px;height:150px}
@@ -64,6 +73,10 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
   <div id="mainView">
     <h1 id="heading">Płatność</h1>
     <div class="sub" id="sub">Wprowadź kwotę do zapłaty</div>
+    <div id="kasaBox" class="hidden">
+      <div class="products" id="productGrid"></div>
+      <div class="cart hidden" id="cartBox"></div>
+    </div>
     <div class="box">
       <div class="boxlabel" id="boxLabel">KWOTA TRANSAKCJI</div>
       <div class="amount" id="amount">0.00 <span>PLN</span></div>
@@ -103,7 +116,13 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 
   <div id="settingsView" class="hidden">
     <h1>Ustawienia</h1>
-    <div class="sub">Zarządzanie PIN-ami</div>
+    <h3>🛒 Tryb kasy</h3>
+    <button class="small gray" id="kasaToggle" onclick="toggleKasa()">KASA: WYŁĄCZONA</button>
+    <div id="productList"></div>
+    <input id="prodName" placeholder="Nazwa produktu, np. Cola">
+    <input id="prodPrice" inputmode="decimal" placeholder="Cena, np. 5.50">
+    <button class="small blue" onclick="addProduct()">Dodaj produkt</button>
+    <h3>🔒 PIN-y</h3>
     <div id="pinList"></div>
     <input id="newPin" inputmode="numeric" maxlength="4" placeholder="Nowy PIN, 4 cyfry">
     <button class="small blue" onclick="addPin()">Dodaj PIN</button>
@@ -123,9 +142,13 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 </div>
 
 <script>
-var cents=0,mode="amount",enteredPin="",writeChar=null;
+var cents=0,mode="amount",enteredPin="",writeChar=null,cart=[];
 var pins=JSON.parse(localStorage.getItem("pins")||'["1234"]');
 var mainBrelok=localStorage.getItem("mainBrelok")||"";
+var kasaOn=localStorage.getItem("kasaOn")==="1";
+var products=JSON.parse(localStorage.getItem("products")||
+  '[{"name":"Cola","price":550},{"name":"Woda","price":300},'+
+  '{"name":"Chipsy","price":700},{"name":"Czekolada","price":450}]');
 function makePad(id,handler){
   var pad=document.getElementById(id);
   [1,2,3,4,5,6,7,8,9,"C",0,"⌫"].forEach(function(k){
@@ -160,9 +183,10 @@ function draw(){
   document.getElementById("pinDots").textContent=
     "●".repeat(enteredPin.length)+"○".repeat(4-enteredPin.length);
   document.getElementById("nfcIcon").className=mode==="card"?"nfcicon":"nfcicon hidden";
+  document.getElementById("kasaBox").className=kasaOn?"":"hidden";
   if(mode==="amount"){
-    document.getElementById("heading").textContent="Płatność";
-    document.getElementById("sub").textContent="Wprowadź kwotę do zapłaty";
+    document.getElementById("heading").textContent=kasaOn?"Kasa":"Płatność";
+    document.getElementById("sub").textContent=kasaOn?"Wybierz produkty":"Wprowadź kwotę do zapłaty";
     document.getElementById("boxLabel").textContent="KWOTA TRANSAKCJI";
     document.getElementById("payBtn").textContent="PRZEJDŹ DO PŁATNOŚCI →";
   }else if(mode==="card"||mode==="processing"){
@@ -171,6 +195,51 @@ function draw(){
     document.getElementById("boxLabel").textContent="CZEKAM NA KARTĘ...";
     document.getElementById("payBtn").textContent="DEMO: PRZYŁÓŻ KARTĘ 💳";
   }
+  renderCart();
+}
+function renderProducts(){
+  var grid=document.getElementById("productGrid");grid.innerHTML="";
+  products.forEach(function(p){
+    var b=document.createElement("button");
+    b.innerHTML="<b>"+p.name+"</b><span>"+(p.price/100).toFixed(2)+" PLN</span>";
+    b.onclick=function(){addToCart(p);};
+    grid.appendChild(b);
+  });
+}
+function addToCart(p){
+  if(mode!=="amount")return;
+  soundKey();
+  cart.push(p);cents+=p.price;draw();
+}
+function renderCart(){
+  var box=document.getElementById("cartBox");
+  if(!kasaOn||cart.length===0){box.className="cart hidden";box.innerHTML="";return;}
+  box.className="cart";
+  var html="";
+  cart.forEach(function(p){
+    html+="<div><span>"+p.name+"</span><span>"+(p.price/100).toFixed(2)+"</span></div>";
+  });
+  html+='<div class="total"><span>RAZEM</span><span>'+(cents/100).toFixed(2)+' PLN</span></div>';
+  box.innerHTML=html;
+}
+function toggleKasa(){
+  kasaOn=!kasaOn;
+  localStorage.setItem("kasaOn",kasaOn?"1":"0");
+  cart=[];cents=0;
+  renderSettings();renderProducts();draw();
+}
+function saveProducts(){localStorage.setItem("products",JSON.stringify(products));}
+function addProduct(){
+  var name=document.getElementById("prodName").value.trim();
+  var price=parseFloat(document.getElementById("prodPrice").value.replace(",","."));
+  if(!name||isNaN(price)||price<=0){alert("Wpisz nazwę i cenę produktu!");return;}
+  products.push({name:name,price:Math.round(price*100)});
+  saveProducts();renderSettings();renderProducts();
+  document.getElementById("prodName").value="";
+  document.getElementById("prodPrice").value="";
+}
+function deleteProduct(i){
+  products.splice(i,1);saveProducts();renderSettings();renderProducts();
 }
 function press(k){
   soundKey();
@@ -189,12 +258,12 @@ function pressPin(k){
   draw();
   if(enteredPin.length===4)setTimeout(confirmPin,250);
 }
-function clearAll(){cents=0;enteredPin="";mode="amount";document.getElementById("status").textContent="";showMain();draw();}
+function clearAll(){cents=0;cart=[];enteredPin="";mode="amount";document.getElementById("status").textContent="";showMain();draw();}
 function hideAll(){
   ["mainView","pinView","gateView","settingsView"].forEach(function(id){
     document.getElementById(id).classList.add("hidden");});
 }
-function showMain(){hideAll();document.getElementById("mainView").classList.remove("hidden");}
+function showMain(){hideAll();document.getElementById("mainView").classList.remove("hidden");draw();}
 function openPinWindow(){
   mode="pin";enteredPin="";
   hideAll();
@@ -205,7 +274,7 @@ function openPinWindow(){
 }
 function cancelPin(){
   soundError();
-  cents=0;enteredPin="";mode="amount";
+  cents=0;cart=[];enteredPin="";mode="amount";
   showMain();draw();
   document.getElementById("status").textContent="✗ Transakcja anulowana";
 }
@@ -214,8 +283,7 @@ function confirmPin(){
   var st=document.getElementById("pinStatus");
   if(enteredPin.length<4){st.textContent="PIN ma 4 cyfry";soundError();return;}
   if(pins.indexOf(enteredPin)!==-1){
-    mode="processing";
-    approve();
+    mode="processing";approve();
   }else{
     st.textContent="✗ Błędny PIN. Spróbuj ponownie.";
     soundError();enteredPin="";draw();
@@ -223,7 +291,8 @@ function confirmPin(){
 }
 function approve(){
   var sum=(cents/100).toFixed(2);
-  cents=0;mode="amount";enteredPin="";
+  var receiptCart=cart.slice();
+  cents=0;cart=[];mode="amount";enteredPin="";
   showMain();draw();
   document.getElementById("successSum").textContent=sum+" PLN";
   var sv=document.getElementById("successView");
@@ -237,17 +306,13 @@ function approve(){
     sv.classList.add("hidden");
     document.getElementById("status").textContent="✓ Transakcja zaakceptowana: "+sum+" PLN";
   },2200);
-  if(writeChar)printReceipt(sum);
+  if(writeChar)printReceipt(sum,receiptCart);
 }
 function cardAccepted(){
   if(mode!=="card")return;
-  mode="processing";
-  soundCard();
-  if(cents>10000){
-    setTimeout(openPinWindow,400);
-  }else{
-    setTimeout(approve,350);
-  }
+  mode="processing";soundCard();
+  if(cents>10000)setTimeout(openPinWindow,400);
+  else setTimeout(approve,350);
 }
 function scanCard(){
   if(!("NDEFReader" in window))return;
@@ -259,7 +324,7 @@ function scanCard(){
 function pay(){
   var st=document.getElementById("status");
   if(mode==="amount"){
-    if(cents<=0){st.textContent="Najpierw wpisz kwotę";soundError();return;}
+    if(cents<=0){st.textContent=kasaOn?"Wybierz produkt":"Najpierw wpisz kwotę";soundError();return;}
     mode="card";st.textContent="Przyłóż kartę do telefonu...";
     draw();scanCard();
   }else if(mode==="card"){
@@ -319,18 +384,24 @@ async function send(bytes){
     await new Promise(function(r){setTimeout(r,25);});
   }
 }
-async function printReceipt(sum){
+async function printReceipt(sum,items){
   try{
-    var lines=["NFC TERMINAL","DEMO","------------------------",
-      "Płatność:","      "+sum+" PLN","",
-      "Status: ZAPŁACONO","------------------------","Dziękujemy!"];
+    var lines=["NFC TERMINAL","DEMO","------------------------"];
+    if(items&&items.length){
+      items.forEach(function(p){
+        lines.push(p.name+"  "+(p.price/100).toFixed(2));
+      });
+      lines.push("------------------------");
+    }
+    lines=lines.concat(["RAZEM:","      "+sum+" PLN","",
+      "Status: ZAPŁACONO","------------------------","Dziękujemy!"]);
     var cv=document.createElement("canvas");
     cv.width=384;cv.height=lines.length*44+30;
     var ctx=cv.getContext("2d");
     ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
     ctx.fillStyle="#000";ctx.textAlign="center";
     lines.forEach(function(t,i){
-      ctx.font=(i===4?"bold 40px":"bold 28px")+" Arial";
+      ctx.font="bold 28px Arial";
       ctx.fillText(t,192,45+i*44);
     });
     var img=ctx.getImageData(0,0,384,cv.height).data;
@@ -380,36 +451,4 @@ function resetBrelok(){
   alert("Główny brelok usunięty.");openGate();
 }
 function savePins(){localStorage.setItem("pins",JSON.stringify(pins));}
-function showSettings(){
-  hideAll();document.getElementById("settingsView").classList.remove("hidden");
-  renderPins();
-}
-function renderPins(){
-  var list=document.getElementById("pinList");list.innerHTML="";
-  pins.forEach(function(p){
-    var row=document.createElement("div");row.className="pinrow";
-    row.innerHTML="<span>PIN: "+p+"</span>";
-    var del=document.createElement("button");del.textContent="Usuń";
-    del.onclick=function(){deletePin(p);};
-    row.appendChild(del);list.appendChild(row);
-  });
-}
-function addPin(){
-  var v=document.getElementById("newPin").value.trim();
-  if(!/^\d{4}$/.test(v)){alert("PIN musi mieć dokładnie 4 cyfry!");return;}
-  if(pins.indexOf(v)!==-1){alert("Taki PIN już istnieje!");return;}
-  pins.push(v);savePins();renderPins();
-  document.getElementById("newPin").value="";
-}
-function deletePin(p){
-  if(pins.length<=1){alert("Musi pozostać co najmniej jeden PIN!");return;}
-  pins=pins.filter(function(x){return x!==p;});savePins();renderPins();
-}
-function resetPins(){
-  pins=["1234"];savePins();renderPins();
-  alert("PIN-y zresetowane.");
-}
-draw();
-</script>
-</body>
-</html>
+function show

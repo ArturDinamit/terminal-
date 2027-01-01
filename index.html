@@ -47,14 +47,14 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .st{font-size:30px;font-weight:bold;margin-top:24px}.ss{font-size:24px;color:#4ade80;margin-top:10px}
 </style></head><body>
 <div class="t">
-<div class="top"><button class="gear" onclick="openGate()">⚙</button>
+<div class="top"><button class="gear" onclick="openGate('settings')">⚙</button>
 <div class="title">NFC TERMINAL</div><div class="online">● ONLINE</div></div>
 <div class="demo">DEMO</div>
 <div id="mainView">
 <h1 id="heading">Płatność</h1><div class="sub" id="sub">Wprowadź kwotę</div>
 <div id="kasaBox" class="hidden"><div class="products" id="grid"></div>
 <div class="cart hidden" id="cartBox"></div>
-<button class="clearcart hidden" id="clearCartBtn" onclick="clearAll()">✗ WYCZYŚĆ KOSZYK</button></div>
+<button class="clearcart hidden" id="clearCartBtn" onclick="openGate('clear')">🔒 WYCZYŚĆ KOSZYK</button></div>
 <div class="box"><div class="lab" id="boxLabel">KWOTA TRANSAKCJI</div>
 <div class="amount" id="amount">0.00 <span>PLN</span></div>
 <div class="nfcicon hidden" id="nfcIcon">📶</div>
@@ -75,7 +75,7 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="cancel" onclick="cancelPin()">✗ ANULUJ</button>
 </div>
 <div id="gateView" class="hidden">
-<h1>Ustawienia</h1><div class="sub" id="gateText"></div>
+<h1 id="gateTitle">Ustawienia</h1><div class="sub" id="gateText"></div>
 <div class="nfc">📶</div>
 <div class="status" id="gateStatus" style="text-align:center"></div>
 <button class="small blue" onclick="scanBrelok()">Przyłóż brelok (NFC)</button>
@@ -105,7 +105,7 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 </div>
 <script>
 var $=function(id){return document.getElementById(id)};
-var cents=0,mode="amount",enteredPin="",writeChar=null,cart=[];
+var cents=0,mode="amount",enteredPin="",writeChar=null,cart=[],gatePurpose="settings";
 var pins=JSON.parse(localStorage.getItem("pins")||'["1234"]');
 var mainBrelok=localStorage.getItem("mainBrelok")||"";
 var kasaOn=localStorage.getItem("kasaOn")==="1";
@@ -242,14 +242,26 @@ for(var x=0;x<384;x++)if(img[(y*384+x)*4]<128)line[(383-x)>>3]|=128>>((383-x)&7)
 await send(packet(0xa2,line))}
 await send(packet(0xa1,[0x60,0]));await send(packet(0xbe,[1]));
 }catch(e){}}
-function openGate(){hideAll();$("gateView").classList.remove("hidden");
+function openGate(purpose){gatePurpose=purpose;hideAll();
+$("gateView").classList.remove("hidden");
 $("gateStatus").textContent="";
-$("gateText").textContent=mainBrelok?"Przyłóż główny brelok. Inne nie zadziałają.":
-"Pierwsze uruchomienie: przyłóż brelok, stanie się głównym."}
+$("gateTitle").textContent=purpose==="clear"?"Wyczyść koszyk":"Ustawienia";
+$("gateText").textContent=!mainBrelok?
+"Pierwsze uruchomienie: przyłóż brelok, stanie się głównym.":
+purpose==="clear"?"Aby wyczyścić koszyk, przyłóż główny brelok. Inne nie zadziałają.":
+"Przyłóż główny brelok. Inne nie zadziałają.";
+sPin()}
+function gateSuccess(){
+if(gatePurpose==="clear"){
+cents=0;cart=[];mode="amount";showMain();
+$("status").textContent="✓ Koszyk wyczyszczony";
+}else showSettings()}
 function checkBrelok(id){var st=$("gateStatus");
 if(!mainBrelok){mainBrelok=id;localStorage.setItem("mainBrelok",id);
-st.textContent="✓ Zapisano jako główny brelok";sOk();setTimeout(showSettings,700);return}
-if(id===mainBrelok){st.textContent="✓ Dostęp przyznany";sCard();setTimeout(showSettings,500)}
+st.textContent="✓ Zapisano jako główny brelok";sOk();
+setTimeout(gateSuccess,700);return}
+if(id===mainBrelok){st.textContent="✓ Dostęp przyznany";sCard();
+setTimeout(gateSuccess,500)}
 else{st.textContent="✗ Ten brelok nie pasuje";sErr()}}
 function scanBrelok(){var st=$("gateStatus");
 if(!("NDEFReader" in window)){st.textContent="Telefon nie czyta NFC. Użyj DEMO.";return}
@@ -257,7 +269,7 @@ st.textContent="Czekam na brelok...";var r=new NDEFReader();
 r.scan().then(function(){r.onreading=function(e){
 checkBrelok(e.serialNumber||"NFC")}}).catch(function(){st.textContent="Błąd NFC"})}
 function resetBrelok(){mainBrelok="";localStorage.removeItem("mainBrelok");
-alert("Główny brelok usunięty.");openGate()}
+alert("Główny brelok usunięty.");openGate("settings")}
 function savePins(){localStorage.setItem("pins",JSON.stringify(pins))}
 function showSettings(){hideAll();$("settingsView").classList.remove("hidden");renderSettings()}
 function renderSettings(){var t=$("kasaToggle");

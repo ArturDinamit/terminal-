@@ -45,6 +45,9 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .check path{fill:none;stroke:#4ade80;stroke-width:8;stroke-linecap:round;stroke-dasharray:120;stroke-dashoffset:120;animation:ti .4s .45s forwards}
 @keyframes ci{to{stroke-dashoffset:0}}@keyframes ti{to{stroke-dashoffset:0}}
 .st{font-size:30px;font-weight:bold;margin-top:24px}.ss{font-size:24px;color:#4ade80;margin-top:10px}
+.warn{background:#3a2a05;border:1px solid #f59e0b;border-radius:20px;padding:24px;text-align:center;margin:18px 0}
+.warn .big{font-size:64px;animation:p 1s infinite}
+.warn h2{color:#fbbf24;margin:12px 0 6px;font-size:28px}
 </style></head><body>
 <div class="t">
 <div class="top"><button class="gear" onclick="openGate('settings')">⚙</button>
@@ -75,13 +78,16 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="cancel" onclick="cancelPin()">✗ ANULUJ</button>
 </div>
 <div id="gateView" class="hidden">
+<div id="warnBox" class="warn hidden">
+<div class="big">⚠️</div><h2>Pozwij asystenta</h2>
+<div>Wymagana weryfikacja pracownika.<br>Skanowanie wstrzymane.</div></div>
 <h1 id="gateTitle">Ustawienia</h1><div class="sub" id="gateText"></div>
 <div class="nfc">📶</div>
 <div class="status" id="gateStatus" style="text-align:center"></div>
 <button class="small blue" onclick="scanBrelok()">Przyłóż brelok (NFC)</button>
 <button class="small gray" onclick="checkBrelok('GLOWNY')">DEMO: główny brelok</button>
 <button class="small gray" onclick="checkBrelok('OBCY')">DEMO: inny brelok</button>
-<button class="small gray" onclick="showMain()">← Wróć</button>
+<button class="small gray hidden" id="gateBack" onclick="showMain()">← Wróć</button>
 </div>
 <div id="settingsView" class="hidden">
 <h1>Ustawienia</h1><h3>🛒 Tryb kasy</h3>
@@ -123,6 +129,7 @@ o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
 function sCard(){beep(1568,.12)}function sPin(){beep(1175,.12);beep(1175,.12,.18)}
 function sOk(){beep(1319,.14);beep(1760,.22,.15)}
 function sErr(){beep(220,.3);beep(185,.35,.15)}function sKey(){beep(880,.05)}
+function sWarn(){beep(988,.15);beep(988,.15,.2);beep(988,.15,.4)}
 function fmt(c){return(c/100).toFixed(2)}
 function draw(){
 $("amount").innerHTML=fmt(cents)+' <span>PLN</span>';
@@ -144,8 +151,11 @@ renderCart()}
 function renderProducts(){$("grid").innerHTML="";
 products.forEach(function(p){var b=document.createElement("button");
 b.innerHTML="<b>"+p.name+"</b><span>"+fmt(p.price)+" PLN</span>";
-b.onclick=function(){if(mode!=="amount")return;sKey();cart.push(p);cents+=p.price;draw()};
-$("grid").appendChild(b)})}
+b.onclick=function(){addToCart(p)};$("grid").appendChild(b)})}
+function addToCart(p){if(mode!=="amount")return;sKey();
+cart.push(p);cents+=p.price;draw();
+if(cart.length>=2&&Math.random()<0.15){
+setTimeout(function(){openGate("assistant")},450)}}
 function renderCart(){var box=$("cartBox");
 if(!kasaOn||!cart.length){box.className="cart hidden";return}
 box.className="cart";var h="";
@@ -245,17 +255,23 @@ await send(packet(0xa1,[0x60,0]));await send(packet(0xbe,[1]));
 function openGate(purpose){gatePurpose=purpose;hideAll();
 $("gateView").classList.remove("hidden");
 $("gateStatus").textContent="";
-$("gateTitle").textContent=purpose==="clear"?"Wyczyść koszyk":"Ustawienia";
+$("warnBox").className=purpose==="assistant"?"warn":"warn hidden";
+$("gateBack").className=purpose==="assistant"?"small gray hidden":"small gray";
+$("gateTitle").textContent=purpose==="clear"?"Wyczyść koszyk":
+purpose==="assistant"?"":"Ustawienia";
 $("gateText").textContent=!mainBrelok?
 "Pierwsze uruchomienie: przyłóż brelok, stanie się głównym.":
-purpose==="clear"?"Aby wyczyścić koszyk, przyłóż główny brelok. Inne nie zadziałają.":
+purpose==="clear"?"Aby wyczyścić koszyk, przyłóż główny brelok.":
+purpose==="assistant"?"Asystent: przyłóż główny brelok, aby kontynuować.":
 "Przyłóż główny brelok. Inne nie zadziałają.";
-sPin()}
+if(purpose==="assistant"){sWarn();if(navigator.vibrate)navigator.vibrate([150,80,150])}
+else sPin()}
 function gateSuccess(){
-if(gatePurpose==="clear"){
-cents=0;cart=[];mode="amount";showMain();
-$("status").textContent="✓ Koszyk wyczyszczony";
-}else showSettings()}
+if(gatePurpose==="clear"){cents=0;cart=[];mode="amount";showMain();
+$("status").textContent="✓ Koszyk wyczyszczony"}
+else if(gatePurpose==="assistant"){showMain();
+$("status").textContent="✓ Zweryfikowano. Możesz kontynuować."}
+else showSettings()}
 function checkBrelok(id){var st=$("gateStatus");
 if(!mainBrelok){mainBrelok=id;localStorage.setItem("mainBrelok",id);
 st.textContent="✓ Zapisano jako główny brelok";sOk();

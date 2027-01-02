@@ -40,25 +40,21 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <div class="demo">DEMO</div>
 <div class="mode"><button id="mKasa" onclick="setMode('kasa')">🛒 KASA</button>
 <button id="mTerm" onclick="setMode('terminal')">💳 TERMINAL</button></div>
-
 <div id="startView" class="hidden"><div class="hello"><div class="hand">👋</div>
 <h1>Dzień dobry!</h1><div class="scan">Zeskanuj pierwszy artykuł<br>aby rozpocząć zakupy</div></div>
 <button class="big green" onclick="startShopping()">🛒 ROZPOCZNIJ ZAKUPY</button>
 <button class="big orange" onclick="callHelp()">🆘 POTRZEBUJĘ POMOCY</button>
 <div class="ok" id="startStatus"></div></div>
-
 <div id="helpView" class="hidden"><div class="hello"><div class="hand" id="helpIcon">🆘</div>
 <h1>Poczekaj na pomoc</h1><div class="scan" id="helpText"></div></div>
 <div class="agebox hidden" id="ageBox"><div class="big18">18+</div>Produkt tylko dla pełnoletnich</div>
 <button class="big gray" onclick="cancelHelp()">ANULUJ WEZWANIE</button></div>
-
 <div id="kasaView" class="hidden"><h1>Kasa</h1><div class="sub">Wybierz produkty</div>
 <div class="grid" id="grid"></div><div class="cart" id="cart"></div>
 <button class="big" onclick="sendPay()">ZAPŁAĆ → TERMINAL</button>
 <button class="big orange" onclick="callHelp()">🆘 POCZEKAJ NA POMOC</button>
 <button class="big gray" onclick="clearCart()">WYCZYŚĆ</button>
 <div class="ok" id="kasaStatus"></div></div>
-
 <div id="termView" class="hidden"><h1>Terminal</h1><div class="sub" id="termSub">Czekam na kasę...</div>
 <div id="helpAlert" class="helpbox hidden"><span id="helpAlertText"></span>
 <div style="font-size:54px">📶</div><div id="brelokStatus">Przyłóż główny brelok</div>
@@ -69,21 +65,17 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="big hidden" id="demoBtn" onclick="cardTap()">DEMO: PRZYŁÓŻ KARTĘ 💳</button>
 <button class="big red hidden" id="cancelBtn" onclick="cancelPay()">ANULUJ</button>
 <div class="ok" id="termStatus"></div></div>
-
 <div id="doneView" class="hidden"><div class="check">✓</div>
 <div class="thanks">Dziękuję!</div><div class="scan" style="text-align:center">Zapraszam ponownie 😊</div>
 <div class="amount" id="doneAmount"></div></div>
-
 <div id="pinView" class="hidden"><h1 style="text-align:center">🔒 Wpisz PIN</h1>
 <div class="amount" id="pinAmount"></div><div class="dots" id="pinDots"></div>
 <div class="pad" id="pinPad"></div><div class="ok" id="pinStatus"></div></div>
-
 <div id="gateView" class="hidden"><h1>👷 Menu pracownika</h1>
 <div class="sub">Przyłóż główny brelok, menu otworzy się na kasie</div><div class="nfc">📶</div>
 <button class="big" onclick="scanBrelok()">Przyłóż brelok (NFC)</button>
 <button class="big gray" onclick="showMain()">← Wróć</button>
 <div class="ok" id="gateStatus"></div></div>
-
 <div id="settingsView" class="hidden"><h1>👷 Menu pracownika</h1>
 <h3>🛒 Produkty</h3><div id="productList"></div>
 <input id="prodName" placeholder="Nazwa, np. Cola">
@@ -147,11 +139,11 @@ send({type:'pay',amount:pay,cart});draw()}
 async function scanCard(){if(!pay||paid||nfcOn)return;
 if(!('NDEFReader'in window))return $('termStatus').textContent='NFC tylko Chrome Android';
 try{let r=new NDEFReader();await r.scan();nfcOn=true;$('termStatus').textContent='📶 Czekam na kartę...';
-r.onreading=()=>{if(pay&&!paid){nfcOn=false;cardTap()}}}catch(e){$('termStatus').textContent='Włącz NFC i naciśnij zielony przycisk'}}
+r.onreading=()=>{if(pay&&!paid&&!help){nfcOn=false;cardTap()}}}catch(e){$('termStatus').textContent='Włącz NFC i naciśnij zielony przycisk'}}
 async function scanWorker(){if(workOn)return;
 if(!localStorage.brelok)return $('brelokStatus').textContent='❌ Ustaw główny brelok: 5x lewy górny róg';
 try{let r=new NDEFReader();await r.scan();workOn=true;$('brelokStatus').textContent='📶 Przyłóż główny brelok';
-r.onreading=e=>{if(e.serialNumber==localStorage.brelok){workOn=false;beep(1320);helpDone()}
+r.onreading=e=>{if(!help)return;if(e.serialNumber==localStorage.brelok){workOn=false;beep(1320);helpDone()}
 else{$('brelokStatus').textContent='❌ To nie jest główny brelok';say('To nie jest główny brelok')}}}
 catch(e){$('brelokStatus').textContent='❌ Włącz NFC'}}
 function cardTap(){if(pay>100){pin='';hideAll();$('pinView').classList.remove('hidden');$('pinAmount').textContent=money(pay);drawPin()}else finishPay()}
@@ -178,7 +170,8 @@ if(mode=='kasa'){hideAll();$('settingsView').classList.remove('hidden');draw()}
 else{$('gateStatus').textContent='✓ Menu otwarte na kasie';say('Menu otwarte na kasie');setTimeout(showMain,2500)}}
 else{$('gateStatus').textContent='❌ To nie jest główny brelok';say('To nie jest główny brelok')}}
 async function scanBrelok(){try{let r=new NDEFReader();await r.scan();
-$('gateStatus').textContent='Przyłóż główny brelok...';r.onreading=e=>checkBrelok(e.serialNumber||'')}
+$('gateStatus').textContent='Przyłóż główny brelok...';
+r.onreading=e=>{if($('gateView').classList.contains('hidden'))return;checkBrelok(e.serialNumber||'')}}
 catch(e){$('gateStatus').textContent='Błąd NFC'}}
 function resetBrelok(){localStorage.removeItem('brelok');hideAll();$('gateView').classList.remove('hidden')}
 function closeSettings(){send({type:'closesettings'});showMain()}

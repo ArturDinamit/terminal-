@@ -95,13 +95,14 @@ label{display:block;margin:10px 0}
 <div class="dots" id="pinDots">○○○○</div>
 <div class="pad" id="pinPad"></div><div class="ok" id="pinStatus"></div></div>
 <div id="gateView" class="hidden">
-<h1>👷 Menu pracownika</h1><div class="sub" id="gateText">Przyłóż główny brelok</div>
+<h1>👷 Menu pracownika</h1><div class="sub" id="gateText">Przyłóż główny brelok, menu otworzy się na kasie</div>
 <div class="nfc">📶</div>
 <button class="big" onclick="scanBrelok()">Przyłóż brelok (NFC)</button>
 <button class="big gray" onclick="showMain()">← Wróć</button>
 <div class="ok" id="gateStatus"></div></div>
 <div id="settingsView" class="hidden">
 <h1>👷 Menu pracownika</h1>
+<div class="sub">Otwarte głównym brelokiem ✓</div>
 <h3>🛒 Produkty</h3><div id="productList"></div>
 <input id="prodName" placeholder="Nazwa, np. Cola">
 <input id="prodPrice" inputmode="decimal" placeholder="Cena, np. 4.99">
@@ -112,7 +113,7 @@ label{display:block;margin:10px 0}
 <input id="newPin" inputmode="numeric" maxlength="4" placeholder="Nowy PIN, 4 cyfry">
 <button class="big" onclick="addPin()">Dodaj PIN</button>
 <button class="big red" onclick="resetBrelok()">Zmień główny brelok</button>
-<button class="big gray" onclick="showMain()">← Wróć</button></div>
+<button class="big gray" onclick="closeSettings()">← Zamknij menu</button></div>
 </div>
 <script>
 let TOPIC='kasa/artur/739281';
@@ -129,6 +130,9 @@ if(d.type=='pay'){payAmount=d.amount;cart=d.cart;paid=false;$('nfcIcon').textCon
 if(d.type=='help'){help=d.on;helpReason=d.reason||'';if(help){beep(440);if(mode=='terminal')say(helpReason=='age'?'Klient czeka na potwierdzenie wieku. Przyłóż główny brelok':'Klient czeka na pomoc. Przyłóż główny brelok')}draw()}
 if(d.type=='ageok'){ageOk=true;help=false;hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='✓ Wiek potwierdzony';beep(1320);say('Dziękuję, możesz kontynuować zakupy');draw()}
 if(d.type=='helpok'){help=false;if(cart.length){hideAll();$('kasaView').classList.remove('hidden')}else showMain();beep(1320);draw()}
+if(d.type=='opensettings'){if(mode=='kasa'){hideAll();$('settingsView').classList.remove('hidden');beep(1320);say('Menu pracownika');draw()}}
+if(d.type=='closesettings'){if(mode=='kasa')showMain()}
+if(d.type=='syncdata'){products=d.products;pins=d.pins;localStorage.products=JSON.stringify(products);localStorage.pins=JSON.stringify(pins);draw()}
 if(d.type=='done'){cart=[];payAmount=0;ageOk=false;beep(1320);showMain();$('startStatus').textContent='✓ Zapłacono. Dziękuję!';setTimeout(()=>$('startStatus').textContent='',4000)}
 if(d.type=='cancel'){$('kasaStatus').textContent='❌ Anulowano na terminalu';beep(330)}
 }catch(e){}});
@@ -153,7 +157,7 @@ if(code&&code==localStorage.brelok){workerNfcOn=false;$('brelokStatus').textCont
 else{$('brelokStatus').textContent='❌ To nie jest główny brelok';beep(220);say('To nie jest główny brelok')}};
 r.onreadingerror=()=>{$('brelokStatus').textContent='Nie udało się odczytać, przyłóż jeszcze raz'};
 }catch(e){$('brelokStatus').textContent='❌ Włącz NFC w telefonie'}}
-function save(){localStorage.products=JSON.stringify(products);localStorage.pins=JSON.stringify(pins)}
+function save(){localStorage.products=JSON.stringify(products);localStorage.pins=JSON.stringify(pins);send({type:'syncdata',products:products,pins:pins})}
 function beep(f){f=f||880;try{let a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start();o.stop(a.currentTime+.15)}catch(e){}}
 function say(t){try{speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang='pl-PL';u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
 function hideAll(){['startView','helpView','kasaView','termView','doneView','pinView','gateView','settingsView'].forEach(id=>$(id).classList.add('hidden'))}
@@ -171,7 +175,7 @@ $('demoBtn').classList.toggle('hidden',!payAmount||paid);
 $('cancelBtn').classList.toggle('hidden',!payAmount||paid);
 $('helpAlert').classList.toggle('hidden',!help);
 $('helpAlertText').textContent=helpReason=='age'?'🔞 KLIENT CZEKA NA POTWIERDZENIE WIEKU 18+!':'🆘 KLIENT CZEKA NA POMOC!';
-$('productList').innerHTML=products.map((p,i)=>`<div class="row"><span>${p.name} ${money(p.price)}</span><button onclick="delProduct(${i})">Usuń</button></div>`).join('');
+$('productList').innerHTML=products.map((p,i)=>`<div class="row"><span>${p.name} ${money(p.price)}${p.age?' 18+':''}${p.kaucja?' +kaucja':''}</span><button onclick="delProduct(${i})">Usuń</button></div>`).join('');
 $('pinList').innerHTML=pins.map((p,i)=>`<div class="row"><span>PIN ${p}</span><button onclick="delPin(${i})">Usuń</button></div>`).join('');
 }
 function add(i){let p=products[i];cart.push(p);beep(1200);draw();
@@ -201,12 +205,21 @@ function cancelHelp(){help=false;send({type:'help',on:false});if(cart.length){hi
 function helpDone(){let wasAge=helpReason=='age';help=false;helpReason='';send({type:'help',on:false});send({type:wasAge?'ageok':'helpok'});draw()}
 let taps=0,timer;
 $('secret').onclick=()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1500);if(taps>=5){taps=0;hideAll();$('gateView').classList.remove('hidden')}};
-function checkBrelok(code){let main=localStorage.brelok;if(!main){localStorage.brelok=code;$('gateStatus').textContent='✓ Zapisano główny brelok';beep(1320);return}if(code==main){hideAll();$('settingsView').classList.remove('hidden');draw()}else $('gateStatus').textContent='❌ To nie jest główny brelok'}
-async function scanBrelok(){if(!('NDEFReader'in window)){$('gateStatus').textContent='NFC działa tylko w Chrome na Androidzie';return}try{let r=new NDEFReader();await r.scan();$('gateStatus').textContent='Przyłóż brelok...';r.onreading=e=>checkBrelok(e.serialNumber||'')}catch(e){$('gateStatus').textContent='Błąd NFC'}}
-function resetBrelok(){localStorage.removeItem('brelok');hideAll();$('gateView').classList.remove('hidden');$('gateText').textContent='Przyłóż NOWY główny brelok'}
-function addProduct(){let n=$('prodName').value.trim(),p=parseFloat($('prodPrice').value.replace(',','.'));if(!n||!p)return;products.push({name:n,price:p,age:$('prodAge').checked,kaucja:$('prodKaucja').checked});save();draw()}
+function checkBrelok(code){
+if(!code){$('gateStatus').textContent='❌ Nie udało się odczytać breloka';return}
+let main=localStorage.brelok;
+if(!main){localStorage.brelok=code;$('gateStatus').textContent='✓ Zapisano główny brelok. Przyłóż go jeszcze raz';beep(1320);return}
+if(code==main){beep(1320);send({type:'opensettings'});
+if(mode=='kasa'){hideAll();$('settingsView').classList.remove('hidden');draw()}
+else{$('gateStatus').textContent='✓ Menu pracownika otwarte na kasie (tablet)';say('Menu pracownika otwarte na kasie');
+setTimeout(showMain,2500)}}
+else{$('gateStatus').textContent='❌ To nie jest główny brelok';beep(220);say('To nie jest główny brelok')}}
+async function scanBrelok(){if(!('NDEFReader'in window)){$('gateStatus').textContent='NFC działa tylko w Chrome na Androidzie';return}try{let r=new NDEFReader();await r.scan();$('gateStatus').textContent='Przyłóż główny brelok...';r.onreading=e=>checkBrelok(e.serialNumber||'')}catch(e){$('gateStatus').textContent='Błąd NFC'}}
+function resetBrelok(){localStorage.removeItem('brelok');hideAll();$('gateView').classList.remove('hidden');$('gateText').textContent='Przyłóż NOWY główny brelok do terminala'}
+function closeSettings(){send({type:'closesettings'});showMain()}
+function addProduct(){let n=$('prodName').value.trim(),p=parseFloat($('prodPrice').value.replace(',','.'));if(!n||!p)return;products.push({name:n,price:p,age:$('prodAge').checked,kaucja:$('prodKaucja').checked});$('prodName').value='';$('prodPrice').value='';save();draw()}
 function delProduct(i){products.splice(i,1);save();draw()}
-function addPin(){let p=$('newPin').value.trim();if(p.length==4){pins.push(p);save();draw()}}
+function addPin(){let p=$('newPin').value.trim();if(p.length==4){pins.push(p);$('newPin').value='';save();draw()}}
 function delPin(i){pins.splice(i,1);save();draw()}
 showMain();
 </script></body></html>

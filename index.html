@@ -43,6 +43,8 @@ label{display:block;margin:10px 0}
 @keyframes glow{from{box-shadow:0 0 0 0 rgba(74,222,128,0)}to{box-shadow:0 0 45px 12px rgba(74,222,128,.55)}}
 .thanks{font-size:34px;font-weight:bold;margin-top:24px}
 .thanks2{font-size:23px;color:#c7d3e6;margin-top:8px}
+.agebox{background:#7c2d12;border:3px solid #ea580c;border-radius:22px;padding:22px;text-align:center;margin-top:16px;animation:p 1s infinite}
+.agebox .big18{font-size:64px;font-weight:bold;color:#ffb020}
 </style></head><body>
 <div class="box"><div class="secret" id="secret"></div>
 <div class="top"><div>TERMINAL</div><div id="online" style="color:#facc15">● ŁĄCZENIE...</div></div>
@@ -57,8 +59,9 @@ label{display:block;margin:10px 0}
 <button class="big orange" onclick="callHelp()">🆘 POTRZEBUJĘ POMOCY</button>
 <div class="ok" id="startStatus"></div></div>
 <div id="helpView" class="hidden"><div class="hello">
-<div class="hand">🆘</div><h1>Poczekaj na pomoc</h1>
-<div class="scan">Pracownik już idzie do Ciebie.<br>Nie odchodź od kasy.</div></div>
+<div class="hand" id="helpIcon">🆘</div><h1 id="helpTitle">Poczekaj na pomoc</h1>
+<div class="scan" id="helpText">Pracownik już idzie do Ciebie.<br>Nie odchodź od kasy.</div></div>
+<div class="agebox hidden" id="ageBox"><div class="big18">18+</div><div>Produkt tylko dla osób pełnoletnich</div></div>
 <button class="big gray" onclick="cancelHelp()">ANULUJ WEZWANIE</button></div>
 <div id="kasaView" class="hidden">
 <h1>Kasa</h1><div class="sub">Wybierz produkty</div>
@@ -69,8 +72,10 @@ label{display:block;margin:10px 0}
 <div class="ok" id="kasaStatus"></div></div>
 <div id="termView" class="hidden">
 <h1>Terminal</h1><div class="sub" id="termSub">Czekam na kasę...</div>
-<div id="helpAlert" class="helpbox hidden">🆘 KLIENT CZEKA NA POMOC!<br>
-<button class="big green" onclick="helpDone()">✓ IDĘ POMÓC</button></div>
+<div id="helpAlert" class="helpbox hidden"><span id="helpAlertText">🆘 KLIENT CZEKA NA POMOC!</span><br>
+<div style="font-size:54px;margin:10px 0">📶</div>
+<div id="brelokStatus" style="font-size:17px">Przyłóż główny brelok pracownika do terminala</div>
+<button class="big green" id="helpBtn" onclick="scanWorkerBrelok()">📶 WŁĄCZ NFC I PRZYŁÓŻ BRELOK</button></div>
 <div class="nfc" id="nfcIcon">💤</div>
 <div class="amount" id="termAmount">0.00 PLN</div>
 <div class="cart" id="termCart">Brak płatności</div>
@@ -93,8 +98,6 @@ label{display:block;margin:10px 0}
 <h1>👷 Menu pracownika</h1><div class="sub" id="gateText">Przyłóż główny brelok</div>
 <div class="nfc">📶</div>
 <button class="big" onclick="scanBrelok()">Przyłóż brelok (NFC)</button>
-<button class="big gray" onclick="checkBrelok('BRELOK-GLOWNY')">DEMO: główny brelok</button>
-<button class="big gray" onclick="checkBrelok('BRELOK-OBCY')">DEMO: inny brelok</button>
 <button class="big gray" onclick="showMain()">← Wróć</button>
 <div class="ok" id="gateStatus"></div></div>
 <div id="settingsView" class="hidden">
@@ -116,15 +119,17 @@ let TOPIC='kasa/artur/739281';
 let mode=localStorage.mode||'kasa';
 let products=JSON.parse(localStorage.products||'null')||[{name:'Chleb',price:5.99},{name:'Mleko',price:4.49},{name:'Cola',price:6.99,kaucja:true},{name:'Piwo',price:4.99,age:true,kaucja:true}];
 let pins=JSON.parse(localStorage.pins||'["1234"]');
-let cart=[],pin='',payAmount=0,help=false,paid=false,myId=Math.random()+'',nfcOn=false;
+let cart=[],pin='',payAmount=0,help=false,helpReason='',ageOk=false,paid=false,myId=Math.random()+'',nfcOn=false,workerNfcOn=false;
 const $=id=>document.getElementById(id);
 const money=n=>n.toFixed(2)+' PLN';
 let client=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
 client.on('connect',()=>{client.subscribe(TOPIC);$('online').textContent='● ONLINE';$('online').style.color='#4ade80'});
 client.on('message',(t,msg)=>{try{let d=JSON.parse(msg.toString());if(d.from==myId)return;
 if(d.type=='pay'){payAmount=d.amount;cart=d.cart;paid=false;$('nfcIcon').textContent='📶';$('termSub').textContent='Przyłóż kartę / brelok NFC';beep(660);if(mode=='terminal')say('Proszę przyłożyć kartę');draw();scanCard()}
-if(d.type=='help'){help=d.on;if(help)beep(440);draw()}
-if(d.type=='done'){cart=[];payAmount=0;beep(1320);showMain();$('startStatus').textContent='✓ Zapłacono. Dziękuję!';setTimeout(()=>$('startStatus').textContent='',4000)}
+if(d.type=='help'){help=d.on;helpReason=d.reason||'';if(help){beep(440);if(mode=='terminal')say(helpReason=='age'?'Klient czeka na potwierdzenie wieku. Przyłóż główny brelok':'Klient czeka na pomoc. Przyłóż główny brelok')}draw()}
+if(d.type=='ageok'){ageOk=true;help=false;hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='✓ Wiek potwierdzony';beep(1320);say('Dziękuję, możesz kontynuować zakupy');draw()}
+if(d.type=='helpok'){help=false;if(cart.length){hideAll();$('kasaView').classList.remove('hidden')}else showMain();beep(1320);draw()}
+if(d.type=='done'){cart=[];payAmount=0;ageOk=false;beep(1320);showMain();$('startStatus').textContent='✓ Zapłacono. Dziękuję!';setTimeout(()=>$('startStatus').textContent='',4000)}
 if(d.type=='cancel'){$('kasaStatus').textContent='❌ Anulowano na terminalu';beep(330)}
 }catch(e){}});
 function send(d){d.from=myId;client.publish(TOPIC,JSON.stringify(d))}
@@ -137,13 +142,24 @@ $('termStatus').textContent='📶 Czekam na kartę / brelok...';
 r.onreading=()=>{if(payAmount&&!paid){nfcOn=false;cardTap()}};
 r.onreadingerror=()=>{$('termStatus').textContent='Nie udało się odczytać, przyłóż jeszcze raz'};
 }catch(e){$('termStatus').textContent='Włącz NFC w telefonie i naciśnij zielony przycisk'}}
+async function scanWorkerBrelok(){
+if(!('NDEFReader'in window)){$('brelokStatus').textContent='❌ NFC działa tylko w Chrome na Androidzie';return}
+if(!localStorage.brelok){$('brelokStatus').textContent='❌ Najpierw ustaw główny brelok: 5x lewy górny róg';beep(330);return}
+if(workerNfcOn){$('brelokStatus').textContent='📶 Czekam... przyłóż główny brelok';return}
+try{let r=new NDEFReader();await r.scan();workerNfcOn=true;
+$('brelokStatus').textContent='📶 Czekam... przyłóż główny brelok';
+r.onreading=e=>{let code=e.serialNumber||'';
+if(code&&code==localStorage.brelok){workerNfcOn=false;$('brelokStatus').textContent='✓ Główny brelok rozpoznany';beep(1320);helpDone()}
+else{$('brelokStatus').textContent='❌ To nie jest główny brelok';beep(220);say('To nie jest główny brelok')}};
+r.onreadingerror=()=>{$('brelokStatus').textContent='Nie udało się odczytać, przyłóż jeszcze raz'};
+}catch(e){$('brelokStatus').textContent='❌ Włącz NFC w telefonie'}}
 function save(){localStorage.products=JSON.stringify(products);localStorage.pins=JSON.stringify(pins)}
 function beep(f){f=f||880;try{let a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start();o.stop(a.currentTime+.15)}catch(e){}}
 function say(t){try{speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang='pl-PL';u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
 function hideAll(){['startView','helpView','kasaView','termView','doneView','pinView','gateView','settingsView'].forEach(id=>$(id).classList.add('hidden'))}
 function showMain(){hideAll();$('mKasa').className=mode=='kasa'?'on':'';$('mTerm').className=mode=='terminal'?'on':'';if(mode=='kasa')$('startView').classList.remove('hidden');else $('termView').classList.remove('hidden');draw()}
 function setMode(m){mode=m;localStorage.mode=m;beep();showMain()}
-function startShopping(){hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='';say('Dzień dobry');draw()}
+function startShopping(){ageOk=false;hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='';say('Dzień dobry');draw()}
 function total(){return cart.reduce((s,p)=>s+p.price+(p.kaucja?.5:0),0)}
 function draw(){
 $('grid').innerHTML=products.map((p,i)=>`<button onclick="add(${i})"><b>${p.name}</b><span>${money(p.price)}</span>${p.age?'<span class="age"> 18+</span>':''}${p.kaucja?'<br>+kaucja 0.50':''}</button>`).join('');
@@ -154,12 +170,21 @@ $('nfcBtn').classList.toggle('hidden',!payAmount||paid);
 $('demoBtn').classList.toggle('hidden',!payAmount||paid);
 $('cancelBtn').classList.toggle('hidden',!payAmount||paid);
 $('helpAlert').classList.toggle('hidden',!help);
+$('helpAlertText').textContent=helpReason=='age'?'🔞 KLIENT CZEKA NA POTWIERDZENIE WIEKU 18+!':'🆘 KLIENT CZEKA NA POMOC!';
 $('productList').innerHTML=products.map((p,i)=>`<div class="row"><span>${p.name} ${money(p.price)}</span><button onclick="delProduct(${i})">Usuń</button></div>`).join('');
 $('pinList').innerHTML=pins.map((p,i)=>`<div class="row"><span>PIN ${p}</span><button onclick="delPin(${i})">Usuń</button></div>`).join('');
 }
-function add(i){cart.push(products[i]);beep(1200);draw()}
-function clearCart(){cart=[];payAmount=0;paid=false;$('kasaStatus').textContent='';draw()}
-function sendPay(){if(!cart.length){$('kasaStatus').textContent='Koszyk jest pusty';return}payAmount=total();paid=false;beep(660);$('kasaStatus').textContent='⏳ Czekam na terminal: '+money(payAmount);send({type:'pay',amount:payAmount,cart:cart});draw()}
+function add(i){let p=products[i];cart.push(p);beep(1200);draw();
+if(p.age&&!ageOk){help=true;helpReason='age';send({type:'help',on:true,reason:'age'});
+$('helpIcon').textContent='🔞';$('helpTitle').textContent='Poczekaj na pomoc';
+$('helpText').innerHTML='Produkt 18+. Pracownik musi<br>potwierdzić Twój wiek.';
+$('ageBox').classList.remove('hidden');
+hideAll();$('helpView').classList.remove('hidden');
+beep(440);say('Poczekaj na pomoc. Pracownik musi potwierdzić Twój wiek')}}
+function clearCart(){cart=[];payAmount=0;paid=false;ageOk=false;$('kasaStatus').textContent='';draw()}
+function sendPay(){if(!cart.length){$('kasaStatus').textContent='Koszyk jest pusty';return}
+if(cart.some(p=>p.age)&&!ageOk){$('kasaStatus').textContent='🔞 Najpierw poczekaj na pomoc 18+';return}
+payAmount=total();paid=false;beep(660);$('kasaStatus').textContent='⏳ Czekam na terminal: '+money(payAmount);send({type:'pay',amount:payAmount,cart:cart});draw()}
 function cardTap(){if(payAmount>100){pin='';hideAll();$('pinView').classList.remove('hidden');$('pinAmount').textContent=money(payAmount);drawPin()}else finishPay()}
 function drawPin(){$('pinDots').textContent='●'.repeat(pin.length)+'○'.repeat(4-pin.length)}
 function pressPin(n){if(n=='C')pin='';else if(pin.length<4)pin+=n;beep(1000);drawPin();if(pin.length==4)setTimeout(()=>{if(pins.includes(pin))finishPay();else{$('pinStatus').textContent='Błędny PIN';pin='';drawPin()}},250)}
@@ -167,13 +192,17 @@ $('pinPad').innerHTML=[1,2,3,4,5,6,7,8,9,'C',0,''].map(n=>n===''?'<span></span>'
 function finishPay(){paid=true;hideAll();$('doneView').classList.remove('hidden');$('doneAmount').textContent=money(payAmount);beep(1320);setTimeout(()=>beep(1560),180);if(mode=='terminal')say('Dziękuję, zapraszam ponownie');send({type:'done'});draw();
 setTimeout(()=>{cart=[];payAmount=0;paid=false;$('termStatus').textContent='';$('nfcIcon').textContent='💤';$('termSub').textContent='Czekam na kasę...';showMain()},4500)}
 function setStatus(s){if(s=='cancelled'){payAmount=0;$('termStatus').textContent='Anulowano';send({type:'cancel'});draw()}}
-function callHelp(){help=true;send({type:'help',on:true});hideAll();$('helpView').classList.remove('hidden');beep(440);say('Pracownik już idzie')}
-function cancelHelp(){help=false;send({type:'help',on:false});showMain()}
-function helpDone(){help=false;send({type:'help',on:false});draw()}
+function callHelp(){help=true;helpReason='help';send({type:'help',on:true,reason:'help'});
+$('helpIcon').textContent='🆘';$('helpTitle').textContent='Poczekaj na pomoc';
+$('helpText').innerHTML='Pracownik już idzie do Ciebie.<br>Nie odchodź od kasy.';
+$('ageBox').classList.add('hidden');
+hideAll();$('helpView').classList.remove('hidden');beep(440);say('Poczekaj na pomoc')}
+function cancelHelp(){help=false;send({type:'help',on:false});if(cart.length){hideAll();$('kasaView').classList.remove('hidden');draw()}else showMain()}
+function helpDone(){let wasAge=helpReason=='age';help=false;helpReason='';send({type:'help',on:false});send({type:wasAge?'ageok':'helpok'});draw()}
 let taps=0,timer;
 $('secret').onclick=()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1500);if(taps>=5){taps=0;hideAll();$('gateView').classList.remove('hidden')}};
-function checkBrelok(code){let main=localStorage.brelok;if(!main){localStorage.brelok=code;$('gateStatus').textContent='Zapisano główny brelok';return}if(code==main){hideAll();$('settingsView').classList.remove('hidden');draw()}else $('gateStatus').textContent='❌ To nie jest główny brelok'}
-async function scanBrelok(){if(!('NDEFReader'in window)){$('gateStatus').textContent='NFC działa tylko w Chrome na Androidzie';return}try{let r=new NDEFReader();await r.scan();$('gateStatus').textContent='Przyłóż brelok...';r.onreading=e=>checkBrelok(e.serialNumber||'BRELOK')}catch(e){$('gateStatus').textContent='Błąd NFC'}}
+function checkBrelok(code){let main=localStorage.brelok;if(!main){localStorage.brelok=code;$('gateStatus').textContent='✓ Zapisano główny brelok';beep(1320);return}if(code==main){hideAll();$('settingsView').classList.remove('hidden');draw()}else $('gateStatus').textContent='❌ To nie jest główny brelok'}
+async function scanBrelok(){if(!('NDEFReader'in window)){$('gateStatus').textContent='NFC działa tylko w Chrome na Androidzie';return}try{let r=new NDEFReader();await r.scan();$('gateStatus').textContent='Przyłóż brelok...';r.onreading=e=>checkBrelok(e.serialNumber||'')}catch(e){$('gateStatus').textContent='Błąd NFC'}}
 function resetBrelok(){localStorage.removeItem('brelok');hideAll();$('gateView').classList.remove('hidden');$('gateText').textContent='Przyłóż NOWY główny brelok'}
 function addProduct(){let n=$('prodName').value.trim(),p=parseFloat($('prodPrice').value.replace(',','.'));if(!n||!p)return;products.push({name:n,price:p,age:$('prodAge').checked,kaucja:$('prodKaucja').checked});save();draw()}
 function delProduct(i){products.splice(i,1);save();draw()}

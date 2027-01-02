@@ -191,7 +191,7 @@ else{$('phoneStatus').textContent='✓ Karta przyjęta, tym razem bez zniżki';s
 function doPay(disc){pay=Math.round(total()*(1-disc)*100)/100;paid=false;
 $('methodAmount').textContent=money(pay);
 hideAll();$('methodView').classList.remove('hidden');
-say('Wybierz formę płatności. BLIK czy karta?')}
+say('Wybierz formę płatności')}
 function chooseCard(){hideAll();$('kasaView').classList.remove('hidden');
 $('kasaStatus').textContent='⏳ Czekam na terminal: '+money(pay);
 send({type:'pay',amount:pay,cart});draw()}

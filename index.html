@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kasa</title><script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<title>Kasa</title>
 <style>
 *{box-sizing:border-box;font-family:Arial}body{margin:0;background:#050b16;color:#fff;padding:14px}
 .box{max-width:430px;margin:auto;background:#0d1d33;border-radius:26px;padding:20px;min-height:92vh;position:relative}
@@ -128,11 +128,9 @@ try{pins=JSON.parse(localStorage.pins)||['1234']}catch(e){pins=['1234']}
 try{phones=JSON.parse(localStorage.phones)||[]}catch(e){phones=[]}
 try{bliks=JSON.parse(localStorage.bliks)||[]}catch(e){bliks=[]}
 const $=i=>document.getElementById(i),money=n=>n.toFixed(2)+' PLN';
-let cl={on(){},publish(){},subscribe(){}};
-try{cl=mqtt.connect('wss://broker.emqx.io:8084/mqtt')}catch(e){$('online').textContent='● BRAK POŁĄCZENIA'}
-cl.on('connect',()=>{cl.subscribe('kasa/artur/739281');$('online').textContent='● ONLINE';$('online').style.color='#4ade80'});
-function send(d){d.from=myId;try{cl.publish('kasa/artur/739281',JSON.stringify(d))}catch(e){}}
-cl.on('message',(t,m)=>{try{let d=JSON.parse(m);if(d.from==myId)return;
+let cl=null;
+function send(d){d.from=myId;if(cl)try{cl.publish('kasa/artur/739281',JSON.stringify(d))}catch(e){}}
+function onMsg(t,m){try{let d=JSON.parse(m);if(d.from==myId)return;
 if(d.type=='pay'){pay=d.amount;cart=d.cart;paid=false;$('nfcIcon').textContent='📶';beep(660);if(mode=='terminal')say('Proszę przyłożyć kartę');draw();scanCard()}
 if(d.type=='blikpay'&&mode=='terminal'){pay=d.amount;cart=d.cart;paid=false;blik='';$('blikNum').textContent='';$('blikStatus').textContent='';$('blikAmount').textContent=money(pay);hideAll();$('blikView').classList.remove('hidden');beep(660);say('Podaj kod BLIK')}
 if(d.type=='help'){help=d.on;if(help&&mode=='terminal')say('Klient czeka na potwierdzenie wieku');draw()}
@@ -145,7 +143,14 @@ if(d.type=='syncdata'){products=d.products;pins=d.pins;phones=d.phones||phones;b
 if(d.type=='done'){cart=[];pay=0;ageOk=false;curCat=null;showMain();$('startStatus').textContent='✓ Zapłacono. Dziękuję!'}
 if(d.type=='blikdone'&&mode=='kasa'){hideAll();$('doneView').classList.remove('hidden');$('doneAmount').textContent=money(d.amount);say('Zapłacono BLIKIEM. Dziękuję');setTimeout(()=>{cart=[];pay=0;ageOk=false;curCat=null;showMain()},4500)}
 if(d.type=='cancel'){pay=0;if(mode=='kasa'){hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='❌ Anulowano'}else showMain()}
-}catch(e){}});
+}catch(e){}}
+function connect(){try{cl=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+cl.on('connect',()=>{cl.subscribe('kasa/artur/739281');$('online').textContent='● ONLINE';$('online').style.color='#4ade80'});
+cl.on('message',onMsg)}catch(e){$('online').textContent='● BRAK POŁĄCZENIA'}}
+let lib=document.createElement('script');
+lib.src='https://cdn.jsdelivr.net/npm/mqtt/dist/mqtt.min.js';
+lib.onload=connect;lib.onerror=()=>{$('online').textContent='● BRAK POŁĄCZENIA'};
+document.head.appendChild(lib);
 function saveLocal(){localStorage.products=JSON.stringify(products);localStorage.pins=JSON.stringify(pins);localStorage.phones=JSON.stringify(phones);localStorage.bliks=JSON.stringify(bliks)}
 function save(){saveLocal();send({type:'syncdata',products,pins,phones,bliks})}
 function beep(f){try{let a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f||880;o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start();o.stop(a.currentTime+.15)}catch(e){}}
@@ -157,16 +162,16 @@ $(mode=='kasa'?'startView':'termView').classList.remove('hidden');draw()}
 function setMode(m){mode=m;localStorage.mode=m;showMain()}
 function startShopping(){ageOk=false;curCat=null;lock=false;try{document.documentElement.requestFullscreen()}catch(e){}
 hideAll();$('kasaView').classList.remove('hidden');say('Dzień dobry');draw()}
-function total(){return cart.reduce((s,p)=>s+p.price+(p.kaucja?.5:0),0)}
+function total(){return cart.reduce((s,p)=>s+p.price+(p.kaucja?0.5:0),0)}
 function draw(){let cats=[...new Set(products.map(p=>p.cat||'Inne'))];
 $('backCat').classList.toggle('hidden',!curCat);
 if(!curCat){$('kasaTitle').textContent='Kategorie';$('kasaSub').textContent='Wybierz kategorię';
-$('grid').innerHTML=cats.map(c=>`<button class="cat" onclick="curCat='${c.replace(/'/g,'')}';draw()">📂 ${c}</button>`).join('')}
+$('grid').innerHTML=cats.map(c=>`<button class="cat" onclick="curCat='${c}';draw()">📂 ${c}</button>`).join('')}
 else{$('kasaTitle').textContent=curCat;$('kasaSub').textContent='Wybierz produkt';
 $('grid').innerHTML=products.map((p,i)=>(p.cat||'Inne')==curCat?`<button onclick="add(${i})"><b>${p.name}</b><span>${money(p.price)}</span>${p.age?'<span class="age"> 18+</span>':''}${p.kaucja?'<br>+kaucja 0.50':''}</button>`:'').join('')}
-$('cart').innerHTML=cart.length?cart.map(p=>`<div><span>${p.name}</span><span>${money(p.price+(p.kaucja?.5:0))}</span></div>`).join('')+`<div class="total"><span>RAZEM</span><span>${money(total())}</span></div>`:'Koszyk pusty';
+$('cart').innerHTML=cart.length?cart.map(p=>`<div><span>${p.name}</span><span>${money(p.price+(p.kaucja?0.5:0))}</span></div>`).join('')+`<div class="total"><span>RAZEM</span><span>${money(total())}</span></div>`:'Koszyk pusty';
 $('termAmount').textContent=money(pay);
-$('termCart').innerHTML=pay?cart.map(p=>`<div><span>${p.name}</span><span>${money(p.price+(p.kaucja?.5:0))}</span></div>`).join(''):'Brak płatności';
+$('termCart').innerHTML=pay?cart.map(p=>`<div><span>${p.name}</span><span>${money(p.price+(p.kaucja?0.5:0))}</span></div>`).join(''):'Brak płatności';
 ['nfcBtn','demoBtn','cancelBtn'].forEach(i=>$(i).classList.toggle('hidden',!pay||paid));
 $('helpAlert').classList.toggle('hidden',!help);
 $('productList').innerHTML=products.map((p,i)=>`<div class="row"><span>${p.cat||'Inne'} / ${p.name} ${money(p.price)}</span><button onclick="products.splice(${i},1);save();draw()">Usuń</button></div>`).join('');
@@ -176,4 +181,57 @@ $('pinList').innerHTML=pins.map((p,i)=>`<div class="row"><span>PIN ${p}</span><b
 function add(i){if(lock)return;let p=products[i];cart.push(p);beep(1200);draw();
 if(p.age&&!ageOk){help=true;send({type:'help',on:true});hideAll();$('helpView').classList.remove('hidden');say('Poczekaj na pomoc');return}
 lock=true;$('kasaStatus').textContent='📦 Umieść artykuł w strefie pakowania';
-say('Umieść artykuł w strefie pakowania',()=>{lock=false;$('kasaStatus').textContent='
+say('Umieść artykuł w strefie pakowania',()=>{lock=false;$('kasaStatus').textContent=''});
+setTimeout(()=>{lock=false},6000)}
+function clearCart(){cart=[];pay=0;ageOk=false;help=false;lock=false;send({type:'clearcart'});send({type:'help',on:false});$('settingsStatus').textContent='✓ Koszyk wyczyszczony';draw()}
+function sendPay(){if(lock)return;if(!cart.length)return $('kasaStatus').textContent='Koszyk jest pusty';
+hideAll();$('loyalView').classList.remove('hidden');say('Czy masz kartę stałego klienta?')}
+function loyalYes(){phone='';$('phoneNum').textContent='';$('phoneStatus').textContent='';hideAll();$('phoneView').classList.remove('hidden');say('Podaj numer telefonu')}
+function pressPhone(n){phone=n=='C'?phone.slice(0,-1):phone.length<15?phone+n:phone;beep(1000);$('phoneNum').textContent=phone}
+$('phonePad').innerHTML=[1,2,3,4,5,6,7,8,9,'C',0].map(n=>`<button onclick="pressPhone('${n}')">${n=='C'?'⌫':n}</button>`).join('');
+function checkPhone(){if(!phones.includes(phone)){$('phoneStatus').textContent='❌ Nie znaleziono numeru';say('Nie znaleziono numeru');return}
+if(Math.random()<0.15){$('phoneStatus').textContent='🎉 10% zniżki!';say('Masz dziesięć procent zniżki');setTimeout(()=>doPay(0.1),1800)}
+else{$('phoneStatus').textContent='✓ Karta przyjęta';say('Karta przyjęta');setTimeout(()=>doPay(0),1500)}}
+function doPay(d){pay=Math.round(total()*(1-d)*100)/100;paid=false;$('methodAmount').textContent=money(pay);
+hideAll();$('methodView').classList.remove('hidden');say('Wybierz formę płatności')}
+function chooseCard(){hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='⏳ Czekam na terminal: '+money(pay);send({type:'pay',amount:pay,cart});draw()}
+function chooseBlik(){hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='📱 Podaj kod BLIK na terminalu';say('Podaj kod BLIK na terminalu');send({type:'blikpay',amount:pay,cart});draw()}
+function pressBlik(n){blik=n=='C'?blik.slice(0,-1):blik.length<6?blik+n:blik;beep(1000);$('blikNum').textContent=blik}
+$('blikPad').innerHTML=[1,2,3,4,5,6,7,8,9,'C',0].map(n=>`<button onclick="pressBlik('${n}')">${n=='C'?'⌫':n}</button>`).join('');
+function checkBlik(){let i=bliks.indexOf(blik);if(i<0){$('blikStatus').textContent='❌ Błędny kod BLIK';say('Błędny kod BLIK');return}
+bliks.splice(i,1);save();paid=true;hideAll();$('doneView').classList.remove('hidden');$('doneAmount').textContent=money(pay);
+say('Zapłacono BLIKIEM. Dziękuję');send({type:'blikdone',amount:pay});setTimeout(()=>{cart=[];pay=0;paid=false;showMain()},4500)}
+async function scanCard(){if(!pay||paid||nfcOn)return;try{let r=new NDEFReader();await r.scan();nfcOn=true;
+r.onreading=()=>{if(pay&&!paid&&!help){nfcOn=false;cardTap()}}}catch(e){$('termStatus').textContent='Włącz NFC'}}
+async function scanWorker(){if(workOn)return;if(!localStorage.brelok)return $('brelokStatus').textContent='❌ Ustaw główny brelok: 5x lewy górny róg';
+try{let r=new NDEFReader();await r.scan();workOn=true;$('brelokStatus').textContent='📶 Przyłóż główny brelok';
+r.onreading=e=>{if(!help)return;if(e.serialNumber==localStorage.brelok){workOn=false;helpDone()}
+else{$('brelokStatus').textContent='❌ To nie jest główny brelok';say('To nie jest główny brelok')}}}catch(e){$('brelokStatus').textContent='❌ Włącz NFC'}}
+function denyAge(){help=false;send({type:'help',on:false});send({type:'agedeny'});say('Nie potwierdzono wieku');draw()}
+function helpDone(){help=false;send({type:'help',on:false});send({type:'ageok'});draw()}
+function cardTap(){if(pay>100){pin='';hideAll();$('pinView').classList.remove('hidden');$('pinAmount').textContent=money(pay);drawPin()}else finishPay()}
+function drawPin(){$('pinDots').textContent='●'.repeat(pin.length)+'○'.repeat(4-pin.length)}
+function pressPin(n){pin=n=='C'?'':pin+n;drawPin();if(pin.length==4)setTimeout(()=>pins.includes(pin)?finishPay():($('pinStatus').textContent='Błędny PIN',pin='',drawPin()),250)}
+$('pinPad').innerHTML=[1,2,3,4,5,6,7,8,9,'C',0].map(n=>`<button onclick="pressPin('${n}')">${n}</button>`).join('');
+function finishPay(){paid=true;hideAll();$('doneView').classList.remove('hidden');$('doneAmount').textContent=money(pay);
+say('Dziękuję, zapraszam ponownie');send({type:'done'});setTimeout(()=>{cart=[];pay=0;paid=false;curCat=null;showMain()},4500)}
+function cancelPay(){pay=0;send({type:'cancel'});showMain()}
+let taps=0,timer;$('secret').onclick=()=>{taps++;clearTimeout(timer);timer=setTimeout(()=>taps=0,1500);
+if(taps>=5){taps=0;hideAll();$('gateView').classList.remove('hidden')}};
+function checkBrelok(code){if(!code)return $('gateStatus').textContent='❌ Nie odczytano breloka';
+if(!localStorage.brelok){localStorage.brelok=code;return $('gateStatus').textContent='✓ Zapisano. Przyłóż jeszcze raz'}
+if(code==localStorage.brelok){send({type:'opensettings'});
+if(mode=='kasa'){hideAll();$('settingsView').classList.remove('hidden');draw()}
+else{$('gateStatus').textContent='✓ Menu otwarte na kasie';setTimeout(showMain,2500)}}
+else{$('gateStatus').textContent='❌ To nie jest główny brelok';say('To nie jest główny brelok')}}
+async function scanBrelok(){try{let r=new NDEFReader();await r.scan();$('gateStatus').textContent='Przyłóż główny brelok...';
+r.onreading=e=>{if(!$('gateView').classList.contains('hidden'))checkBrelok(e.serialNumber||'')}}catch(e){$('gateStatus').textContent='Błąd NFC'}}
+function resetBrelok(){localStorage.removeItem('brelok');hideAll();$('gateView').classList.remove('hidden')}
+function closeSettings(){send({type:'closesettings'});showMain()}
+function addProduct(){let n=$('prodName').value.trim(),p=parseFloat($('prodPrice').value.replace(',','.')),c=$('prodCat').value.trim()||'Inne';
+if(n&&p){products.push({name:n,price:p,cat:c,age:$('prodAge').checked,kaucja:$('prodKaucja').checked});save();draw()}}
+function addBlik(){let p=$('newBlik').value.replace(/\D/g,'');if(p.length==6){bliks.push(p);$('newBlik').value='';save();draw()}}
+function addPhone(){let p=$('newPhone').value.replace(/\D/g,'');if(p){phones.push(p);$('newPhone').value='';save();draw()}}
+function addPin(){let p=$('newPin').value.trim();if(p.length==4){pins.push(p);save();draw()}}
+showMain();
+</script></body></html>

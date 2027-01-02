@@ -318,4 +318,114 @@ r.onreadingerror=function(){onNfc("NFC-ERR")}
 document.addEventListener("pointerdown",startNfc);
 window.addEventListener("load",startNfc);
 async function connectPrinter(){var btn=$("printerBtn");
-try{btn.textContent="🖨
+try{btn.textContent="🖨 ŁĄCZENIE...";
+var dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,
+optionalServices:[0xae30,0xae00,0xff00,0xffe0,0x18f0,"49535343-fe7d-4ae5-8fa9-9fafd205e455"]});
+var srv=await dev.gatt.connect(),svcs=await srv.getPrimaryServices();
+writeChar=null;
+for(var s of svcs){var chs=await s.getCharacteristics();
+for(var c of chs){if(c.properties.write||c.properties.writeWithoutResponse){
+if(c.uuid.indexOf("ae01")!==-1||c.uuid.indexOf("ff02")!==-1)writeChar=c;
+else if(!writeChar)writeChar=c}}}
+if(!writeChar)throw new Error("Nie znaleziono kanału druku");
+btn.textContent="🖨 DRUKARKA POŁĄCZONA ✓";btn.className="printer on";
+$("status").textContent="Drukarka połączona: "+(dev.name||"X18");
+dev.addEventListener("gattserverdisconnected",function(){writeChar=null;
+btn.textContent="🖨 POŁĄCZ DRUKARKĘ";btn.className="printer"});
+}catch(e){btn.textContent="🖨 POŁĄCZ DRUKARKĘ";
+$("status").textContent="Błąd drukarki: "+e.message}}
+function crc8(d){var c=0;for(var b of d){c^=b;
+for(var i=0;i<8;i++)c=(c&128)?((c<<1)^7)&255:(c<<1)&255}return c}
+function packet(cmd,d){var b=[81,120,cmd,0,d.length&255,(d.length>>8)&255].concat(d);
+return new Uint8Array(b.concat([crc8(d),255]))}
+async function send(bytes){for(var i=0;i<bytes.length;i+=100){
+var ch=bytes.slice(i,i+100);
+if(writeChar.properties.writeWithoutResponse)await writeChar.writeValueWithoutResponse(ch);
+else await writeChar.writeValue(ch);
+await new Promise(function(r){setTimeout(r,25)})}}
+async function printReceipt(sum,items){try{
+var lines=["NFC TERMINAL","DEMO","------------------------"];
+if(items.length){items.forEach(function(p){
+lines.push(p.name+"  "+fmt(p.price));
+if(p.deposit)lines.push("  Kaucja  0.50")});
+lines.push("------------------------")}
+lines=lines.concat(["RAZEM:","      "+sum+" PLN","Saldo: "+fmt(balance)+" PLN",
+"","Status: ZAPŁACONO","------------------------","Dziękujemy!"]);
+var cv=document.createElement("canvas");cv.width=384;cv.height=lines.length*44+30;
+var ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,384,cv.height);
+ctx.fillStyle="#000";ctx.textAlign="center";ctx.font="bold 28px Arial";
+lines.forEach(function(t,i){ctx.fillText(t,192,45+i*44)});
+var img=ctx.getImageData(0,0,384,cv.height).data;
+await send(packet(0xbe,[0]));await send(packet(0xa4,[0x32]));
+await send(packet(0xaf,[0xaf,0]));
+for(var y=cv.height-1;y>=0;y--){var line=new Array(48).fill(0);
+for(var x=0;x<384;x++)if(img[(y*384+x)*4]<128)line[(383-x)>>3]|=128>>((383-x)&7);
+await send(packet(0xa2,line))}
+await send(packet(0xa1,[0x60,0]));await send(packet(0xbe,[1]));
+}catch(e){}}
+function openGate(purpose){gatePurpose=purpose;hideAll();
+$("gateView").classList.remove("hidden");
+$("gateStatus").textContent="";
+var warn=(purpose==="assistant"||purpose==="adult");
+$("warnBox").className=warn?"warn":"warn hidden";
+$("gateBack").className=warn?"small gray hidden":"small gray";
+if(purpose==="adult"){$("warnIcon").textContent="🔞";
+$("warnTitle").textContent="Produkt 18+";
+$("warnText").innerHTML="Wymagane potwierdzenie wieku.<br>Pozwij asystenta."}
+else{$("warnIcon").textContent="⚠️";
+$("warnTitle").textContent="Pozwij asystenta";
+$("warnText").innerHTML="Wymagana weryfikacja pracownika.<br>Skanowanie wstrzymane."}
+$("gateTitle").textContent=purpose==="clear"?"Wyczyść koszyk":warn?"":"Ustawienia";
+$("gateText").textContent=!mainBrelok?
+"Pierwsze uruchomienie: przyłóż brelok, stanie się głównym.":
+purpose==="clear"?"Aby wyczyścić koszyk, przyłóż główny brelok.":
+purpose==="adult"?"Asystent: przyłóż główny brelok, aby potwierdzić wiek.":
+purpose==="assistant"?"Asystent: przyłóż główny brelok, aby kontynuować.":
+"Przyłóż główny brelok. Inne nie zadziałają.";
+if(warn){sWarn();if(navigator.vibrate)navigator.vibrate([150,80,150])}
+else sPin()}
+function gateSuccess(){
+if(gatePurpose==="clear"){cents=0;cart=[];mode="amount";ageVerified=false;showMain();
+$("status").textContent="✓ Koszyk wyczyszczony"}
+else if(gatePurpose==="adult"){ageVerified=true;showMain();
+$("status").textContent="✓ Wiek potwierdzony"}
+else if(gatePurpose==="assistant"){showMain();
+$("status").textContent="✓ Zweryfikowano. Możesz kontynuować."}
+else showSettings()}
+function checkBrelok(id){var st=$("gateStatus");
+if(!mainBrelok){mainBrelok=id;localStorage.setItem("mainBrelok",id);
+st.textContent="✓ Zapisano jako główny brelok";sOk();
+setTimeout(gateSuccess,700);return}
+if(id===mainBrelok){st.textContent="✓ Dostęp przyznany";sCard();
+setTimeout(gateSuccess,500)}
+else{st.textContent="✗ Ten brelok nie pasuje";sErr()}}
+function scanBrelok(){startNfc();
+$("gateStatus").textContent="Czekam na brelok..."}
+function resetBrelok(){mainBrelok="";localStorage.removeItem("mainBrelok");
+alert("Główny brelok usunięty. Przyłóż nowy na głównym ekranie.");showMain()}
+function savePins(){localStorage.setItem("pins",JSON.stringify(pins))}
+function showSettings(){hideAll();$("settingsView").classList.remove("hidden");renderSettings()}
+function renderSettings(){var t=$("kasaToggle");
+t.textContent=kasaOn?"🛒 KASA: WŁĄCZONA ✓":"🛒 KASA: WYŁĄCZONA";
+t.className=kasaOn?"small green":"small gray";
+$("productList").innerHTML="";
+products.forEach(function(p,i){var r=document.createElement("div");r.className="row";
+r.innerHTML="<span>"+p.name+" - "+fmt(p.price)+" PLN"+
+(p.adult?" 🔞":"")+(p.deposit?" ♻️":"")+"</span>";
+var d=document.createElement("button");d.textContent="Usuń";
+d.onclick=function(){products.splice(i,1);saveProducts();renderSettings();renderProducts()};
+r.appendChild(d);$("productList").appendChild(r)});
+$("pinList").innerHTML="";
+pins.forEach(function(p){var r=document.createElement("div");r.className="row";
+r.innerHTML="<span>PIN: "+p+"</span>";
+var d=document.createElement("button");d.textContent="Usuń";
+d.onclick=function(){deletePin(p)};r.appendChild(d);$("pinList").appendChild(r)})}
+function addPin(){var v=$("newPin").value.trim();
+if(!/^\d{4}$/.test(v)){alert("PIN musi mieć 4 cyfry!");return}
+if(pins.indexOf(v)!==-1){alert("Taki PIN już istnieje!");return}
+pins.push(v);savePins();renderSettings();$("newPin").value=""}
+function deletePin(p){if(pins.length<=1){alert("Musi zostać co najmniej jeden PIN!");return}
+pins=pins.filter(function(x){return x!==p});savePins();renderSettings()}
+function resetPins(){pins=["1234"];savePins();renderSettings();alert("PIN-y zresetowane.")}
+renderProducts();draw();
+</script></body></html>

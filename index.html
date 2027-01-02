@@ -105,7 +105,7 @@ let pins=JSON.parse(localStorage.pins||'["1234"]');
 let cart=[],pin='',payAmount=0,help=false,paid=false,myId=Math.random()+'';
 const $=id=>document.getElementById(id);
 const money=n=>n.toFixed(2)+' PLN';
-function send(d){d.from=myId;fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body:JSON.stringify(d)}).catch(()=>{})}
+function send(d){d.from=myId;fetch('https://ntfy.sh/'+TOPIC+'/publish?message='+encodeURIComponent(JSON.stringify(d)),{mode:'no-cors'}).catch(()=>{})}
 let es=new EventSource('https://ntfy.sh/'+TOPIC+'/sse');
 es.onmessage=e=>{try{let m=JSON.parse(e.data);if(!m.message)return;let d=JSON.parse(m.message);if(d.from==myId)return;
 if(d.type=='pay'){payAmount=d.amount;cart=d.cart;paid=false;$('nfcIcon').textContent='📶';$('termSub').textContent='Przyłóż kartę';beep(660);say('Proszę przyłożyć kartę');draw()}

@@ -2,6 +2,7 @@
 <html lang="pl"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kasa + Terminal</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 <style>
 *{box-sizing:border-box;font-family:Arial}
 body{margin:0;background:#050b16;color:#fff;padding:14px}
@@ -38,7 +39,7 @@ label{display:block;margin:10px 0}
 .helpbox{background:#7c2d12;border:2px solid #ea580c;border-radius:18px;padding:18px;text-align:center;font-size:22px;font-weight:bold;margin-top:16px}
 </style></head><body>
 <div class="box"><div class="secret" id="secret"></div>
-<div class="top"><div>TERMINAL</div><div style="color:#4ade80">● ONLINE</div></div>
+<div class="top"><div>TERMINAL</div><div id="online" style="color:#facc15">● ŁĄCZENIE...</div></div>
 <div class="demo">DEMO</div>
 <div class="mode">
 <button id="mKasa" onclick="setMode('kasa')">🛒 KASA</button>
@@ -98,21 +99,22 @@ label{display:block;margin:10px 0}
 <button class="big gray" onclick="showMain()">← Wróć</button></div>
 </div>
 <script>
-let TOPIC='kasa-artur-739281';
+let TOPIC='kasa/artur/739281';
 let mode=localStorage.mode||'kasa';
 let products=JSON.parse(localStorage.products||'null')||[{name:'Chleb',price:5.99},{name:'Mleko',price:4.49},{name:'Cola',price:6.99,kaucja:true},{name:'Piwo',price:4.99,age:true,kaucja:true}];
 let pins=JSON.parse(localStorage.pins||'["1234"]');
 let cart=[],pin='',payAmount=0,help=false,paid=false,myId=Math.random()+'';
 const $=id=>document.getElementById(id);
 const money=n=>n.toFixed(2)+' PLN';
-function send(d){d.from=myId;fetch('https://ntfy.sh/'+TOPIC+'/publish?message='+encodeURIComponent(JSON.stringify(d)),{mode:'no-cors'}).catch(()=>{})}
-let es=new EventSource('https://ntfy.sh/'+TOPIC+'/sse');
-es.onmessage=e=>{try{let m=JSON.parse(e.data);if(!m.message)return;let d=JSON.parse(m.message);if(d.from==myId)return;
+let client=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+client.on('connect',()=>{client.subscribe(TOPIC);$('online').textContent='● ONLINE';$('online').style.color='#4ade80'});
+client.on('message',(t,msg)=>{try{let d=JSON.parse(msg.toString());if(d.from==myId)return;
 if(d.type=='pay'){payAmount=d.amount;cart=d.cart;paid=false;$('nfcIcon').textContent='📶';$('termSub').textContent='Przyłóż kartę';beep(660);say('Proszę przyłożyć kartę');draw()}
 if(d.type=='help'){help=d.on;if(help)beep(440);draw()}
 if(d.type=='done'){$('kasaStatus').textContent='✓ Zapłacono';beep(1320);say('Zapłacono');cart=[];draw()}
 if(d.type=='cancel'){$('kasaStatus').textContent='❌ Anulowano na terminalu';beep(330)}
-}catch(err){}};
+}catch(e){}});
+function send(d){d.from=myId;client.publish(TOPIC,JSON.stringify(d))}
 function save(){localStorage.products=JSON.stringify(products);localStorage.pins=JSON.stringify(pins)}
 function beep(f){f=f||880;try{let a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start();o.stop(a.currentTime+.15)}catch(e){}}
 function say(t){try{let u=new SpeechSynthesisUtterance(t);u.lang='pl-PL';speechSynthesis.speak(u)}catch(e){}}

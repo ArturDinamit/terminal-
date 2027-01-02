@@ -20,7 +20,7 @@ body.kasa .hello .hand{font-size:120px}body.kasa .scan{font-size:34px}
 .cart div{display:flex;justify-content:space-between;padding:5px 0}
 .total{font-weight:bold;color:#4ade80;border-top:1px solid #22385a}
 .big{width:100%;padding:19px;border:0;border-radius:16px;background:#2f7df6;color:#fff;font-size:17px;font-weight:bold;margin-top:12px}
-.gray{background:#1a2c47}.red{background:#c92f42}.green{background:#16a34a}
+.gray{background:#1a2c47}.red{background:#c92f42}.green{background:#16a34a}.blik{background:#e6007e}
 .amount{font-size:50px;text-align:center;margin:24px 0}.nfc{font-size:70px;text-align:center;animation:p 1s infinite}
 @keyframes p{50%{opacity:.3}}.hidden{display:none}
 .ok{color:#4ade80;font-size:22px;text-align:center;margin-top:16px;min-height:28px}
@@ -52,7 +52,7 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <div id="kasaView" class="hidden"><h1 id="kasaTitle">Kategorie</h1><div class="sub" id="kasaSub">Wybierz kategorię</div>
 <button class="big gray hidden" id="backCat" onclick="curCat=null;draw()">← Kategorie</button>
 <div class="grid" id="grid"></div><div class="cart" id="cart"></div>
-<button class="big" onclick="sendPay()">ZAPŁAĆ → TERMINAL</button>
+<button class="big" onclick="sendPay()">ZAPŁAĆ</button>
 <div class="ok" id="kasaStatus"></div></div>
 <div id="loyalView" class="hidden"><div class="hello"><div class="hand">💳</div>
 <h1>Czy masz kartę<br>stałego klienta?</h1></div>
@@ -65,6 +65,18 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="big green" onclick="checkPhone()">ZATWIERDŹ</button>
 <button class="big gray" onclick="doPay(0)">BEZ KARTY</button>
 <div class="ok" id="phoneStatus"></div></div>
+<div id="methodView" class="hidden"><div class="hello"><div class="hand">💰</div>
+<h1>Wybierz formę płatności</h1><div class="amount" id="methodAmount"></div></div>
+<button class="big blik" onclick="chooseBlik()">📱 BLIK</button>
+<button class="big green" onclick="chooseCard()">💳 KARTA</button>
+<button class="big gray" onclick="hideAll();$('kasaView').classList.remove('hidden')">← WRÓĆ</button></div>
+<div id="blikView" class="hidden"><div class="hello"><div class="hand">📱</div>
+<h1>Podaj kod BLIK</h1><div class="scan">6 cyfr z aplikacji banku</div></div>
+<div class="phoneNum" id="blikNum"></div>
+<div class="pad" id="blikPad"></div>
+<button class="big blik" onclick="checkBlik()">ZAPŁAĆ BLIKIEM</button>
+<button class="big gray" onclick="hideAll();$('methodView').classList.remove('hidden')">← WRÓĆ</button>
+<div class="ok" id="blikStatus"></div></div>
 <div id="termView" class="hidden"><h1>Terminal</h1><div class="sub">Czekam na kasę...</div>
 <div id="helpAlert" class="helpbox hidden">🔞 KLIENT CZEKA NA POTWIERDZENIE WIEKU 18+!
 <div style="font-size:54px">📶</div><div id="brelokStatus">Przyłóż główny brelok, aby potwierdzić</div>
@@ -99,8 +111,11 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <label><input type="checkbox" id="prodAge" style="width:auto"> Produkt 18+</label>
 <label><input type="checkbox" id="prodKaucja" style="width:auto"> Kaucja 0.50 PLN</label>
 <button class="big" onclick="addProduct()">Dodaj produkt</button>
+<h3>📱 Kody BLIK</h3><div id="blikList"></div>
+<input id="newBlik" inputmode="numeric" maxlength="6" placeholder="Kod BLIK, 6 cyfr">
+<button class="big blik" onclick="addBlik()">Dodaj kod BLIK</button>
 <h3>💳 Karty stałego klienta (telefony)</h3><div id="phoneList"></div>
-<input id="newPhone" inputmode="numeric" placeholder="Numer telefonu, np. 123456789">
+<input id="newPhone" inputmode="numeric" placeholder="Numer telefonu">
 <button class="big" onclick="addPhone()">Dodaj numer</button>
 <h3>🔒 PIN-y</h3><div id="pinList"></div>
 <input id="newPin" inputmode="numeric" maxlength="4" placeholder="Nowy PIN">
@@ -108,10 +123,11 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="big red" onclick="resetBrelok()">Zmień główny brelok</button>
 <button class="big gray" onclick="closeSettings()">← Zamknij menu</button></div>
 </div><script>
-let mode=localStorage.mode||'kasa',cart=[],pin='',phone='',pay=0,help=false,ageOk=false,paid=false,nfcOn=false,workOn=false,curCat=null,myId=Math.random()+'';
+let mode=localStorage.mode||'kasa',cart=[],pin='',phone='',blik='',pay=0,help=false,ageOk=false,paid=false,nfcOn=false,workOn=false,curCat=null,myId=Math.random()+'';
 let products=JSON.parse(localStorage.products||'null')||[{name:'Chleb',price:5.99,cat:'Pieczywo'},{name:'Mleko',price:4.49,cat:'Nabiał'},{name:'Cola',price:6.99,kaucja:1,cat:'Napoje'},{name:'Piwo',price:4.99,age:1,kaucja:1,cat:'Alkohol 18+'}];
 let pins=JSON.parse(localStorage.pins||'["1234"]');
 let phones=JSON.parse(localStorage.phones||'[]');
+let bliks=JSON.parse(localStorage.bliks||'[]');
 const $=i=>document.getElementById(i),money=n=>n.toFixed(2)+' PLN';
 let cl=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
 cl.on('connect',()=>{cl.subscribe('kasa/artur/739281');$('online').textContent='● ONLINE';$('online').style.color='#4ade80'});
@@ -124,15 +140,16 @@ if(d.type=='agedeny'){help=false;ageOk=false;cart=cart.filter(p=>!p.age);hideAll
 if(d.type=='clearcart'){cart=[];pay=0;ageOk=false;help=false;$('nfcIcon').textContent='💤';draw()}
 if(d.type=='opensettings'&&mode=='kasa'){hideAll();$('settingsView').classList.remove('hidden');say('Menu pracownika');draw()}
 if(d.type=='closesettings'&&mode=='kasa')showMain();
-if(d.type=='syncdata'){products=d.products;pins=d.pins;phones=d.phones||phones;saveLocal();draw()}
+if(d.type=='syncdata'){products=d.products;pins=d.pins;phones=d.phones||phones;bliks=d.bliks||bliks;saveLocal();draw()}
 if(d.type=='done'){cart=[];pay=0;ageOk=false;curCat=null;showMain();$('startStatus').textContent='✓ Zapłacono. Dziękuję!'}
+if(d.type=='blikdone'){pay=d.amount;hideAll();$('doneView').classList.remove('hidden');$('doneAmount').textContent=money(pay);beep(1320);say('Zapłacono BLIKIEM. Dziękuję');setTimeout(()=>{cart=[];pay=0;showMain()},4500)}
 if(d.type=='cancel'){$('kasaStatus').textContent='❌ Anulowano na terminalu';hideAll();$('kasaView').classList.remove('hidden')}
 }catch(e){}});
-function saveLocal(){localStorage.products=JSON.stringify(products);localStorage.pins=JSON.stringify(pins);localStorage.phones=JSON.stringify(phones)}
-function save(){saveLocal();send({type:'syncdata',products,pins,phones})}
+function saveLocal(){localStorage.products=JSON.stringify(products);localStorage.pins=JSON.stringify(pins);localStorage.phones=JSON.stringify(phones);localStorage.bliks=JSON.stringify(bliks)}
+function save(){saveLocal();send({type:'syncdata',products,pins,phones,bliks})}
 function beep(f){try{let a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f||880;o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start();o.stop(a.currentTime+.15)}catch(e){}}
 function say(t){try{speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang='pl-PL';speechSynthesis.speak(u)}catch(e){}}
-function hideAll(){['startView','helpView','kasaView','loyalView','phoneView','termView','doneView','pinView','gateView','settingsView'].forEach(i=>$(i).classList.add('hidden'))}
+function hideAll(){['startView','helpView','kasaView','loyalView','phoneView','methodView','blikView','termView','doneView','pinView','gateView','settingsView'].forEach(i=>$(i).classList.add('hidden'))}
 function showMain(){document.body.className=mode=='kasa'?'kasa':'';hideAll();
 $('mKasa').className=mode=='kasa'?'on':'';$('mTerm').className=mode=='terminal'?'on':'';
 $(mode=='kasa'?'startView':'termView').classList.remove('hidden');draw()}
@@ -153,6 +170,7 @@ $('termCart').innerHTML=pay?cart.map(p=>`<div><span>${p.name}</span><span>${mone
 ['nfcBtn','demoBtn','cancelBtn'].forEach(i=>$(i).classList.toggle('hidden',!pay||paid));
 $('helpAlert').classList.toggle('hidden',!help);
 $('productList').innerHTML=products.map((p,i)=>`<div class="row"><span>${p.cat||'Inne'} / ${p.name} ${money(p.price)}${p.age?' 18+':''}</span><button onclick="products.splice(${i},1);save();draw()">Usuń</button></div>`).join('');
+$('blikList').innerHTML=bliks.map((p,i)=>`<div class="row"><span>📱 BLIK ${p}</span><button onclick="bliks.splice(${i},1);save();draw()">Usuń</button></div>`).join('')||'Brak kodów';
 $('phoneList').innerHTML=phones.map((p,i)=>`<div class="row"><span>📱 ${p}</span><button onclick="phones.splice(${i},1);save();draw()">Usuń</button></div>`).join('')||'Brak numerów';
 $('pinList').innerHTML=pins.map((p,i)=>`<div class="row"><span>PIN ${p}</span><button onclick="pins.splice(${i},1);save();draw()">Usuń</button></div>`).join('')}
 function add(i){let p=products[i];cart.push(p);beep(1200);draw();
@@ -171,9 +189,24 @@ function checkPhone(){if(!phones.includes(phone)){$('phoneStatus').textContent='
 if(Math.random()<0.15){$('phoneStatus').textContent='🎉 Masz 10% zniżki!';beep(1320);say('Gratulacje, masz dziesięć procent zniżki');setTimeout(()=>doPay(0.10),1800)}
 else{$('phoneStatus').textContent='✓ Karta przyjęta, tym razem bez zniżki';say('Karta przyjęta');setTimeout(()=>doPay(0),1500)}}
 function doPay(disc){pay=Math.round(total()*(1-disc)*100)/100;paid=false;
-hideAll();$('kasaView').classList.remove('hidden');
-$('kasaStatus').textContent=(disc?'🎉 Zniżka 10%! ':'')+'⏳ Czekam na terminal: '+money(pay);
+$('methodAmount').textContent=money(pay);
+hideAll();$('methodView').classList.remove('hidden');
+say('Wybierz formę płatności. BLIK czy karta?')}
+function chooseCard(){hideAll();$('kasaView').classList.remove('hidden');
+$('kasaStatus').textContent='⏳ Czekam na terminal: '+money(pay);
 send({type:'pay',amount:pay,cart});draw()}
+function chooseBlik(){blik='';$('blikNum').textContent='';$('blikStatus').textContent='';
+hideAll();$('blikView').classList.remove('hidden');say('Podaj kod BLIK')}
+function pressBlik(n){if(n=='C')blik=blik.slice(0,-1);else if(blik.length<6)blik+=n;
+beep(1000);$('blikNum').textContent=blik}
+$('blikPad').innerHTML=[1,2,3,4,5,6,7,8,9,'C',0].map(n=>`<button onclick="pressBlik('${n}')">${n=='C'?'⌫':n}</button>`).join('');
+function checkBlik(){let i=bliks.indexOf(blik);
+if(i<0){$('blikStatus').textContent='❌ Błędny kod BLIK';beep(220);say('Błędny kod BLIK');return}
+bliks.splice(i,1);save();paid=true;
+hideAll();$('doneView').classList.remove('hidden');$('doneAmount').textContent=money(pay);
+beep(1320);say('Zapłacono BLIKIEM. Dziękuję, zapraszam ponownie');
+send({type:'blikdone',amount:pay});
+setTimeout(()=>{cart=[];pay=0;paid=false;ageOk=false;curCat=null;showMain()},4500)}
 async function scanCard(){if(!pay||paid||nfcOn)return;
 try{let r=new NDEFReader();await r.scan();nfcOn=true;$('termStatus').textContent='📶 Czekam na kartę...';
 r.onreading=()=>{if(pay&&!paid&&!help){nfcOn=false;cardTap()}}}catch(e){$('termStatus').textContent='Włącz NFC i naciśnij zielony przycisk'}}
@@ -210,6 +243,7 @@ function resetBrelok(){localStorage.removeItem('brelok');hideAll();$('gateView')
 function closeSettings(){send({type:'closesettings'});showMain()}
 function addProduct(){let n=$('prodName').value.trim(),p=parseFloat($('prodPrice').value.replace(',','.')),c=$('prodCat').value.trim()||'Inne';
 if(n&&p){products.push({name:n,price:p,cat:c,age:$('prodAge').checked,kaucja:$('prodKaucja').checked});save();draw()}}
+function addBlik(){let p=$('newBlik').value.replace(/\D/g,'');if(p.length==6){bliks.push(p);$('newBlik').value='';save();draw()}}
 function addPhone(){let p=$('newPhone').value.replace(/\D/g,'');if(p){phones.push(p);$('newPhone').value='';save();draw()}}
 function addPin(){let p=$('newPin').value.trim();if(p.length==4){pins.push(p);save();draw()}}
 showMain();

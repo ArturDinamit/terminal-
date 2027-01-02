@@ -5,9 +5,9 @@
 <style>
 *{box-sizing:border-box;font-family:Arial}
 body{margin:0;background:#050b16;color:#fff;padding:14px}
-.box{max-width:430px;margin:auto;background:linear-gradient(180deg,#12233d,#0a1626);border:1px solid #22385a;border-radius:26px;padding:20px;min-height:92vh}
+.box{max-width:430px;margin:auto;background:linear-gradient(180deg,#12233d,#0a1626);border:1px solid #22385a;border-radius:26px;padding:20px;min-height:92vh;position:relative}
+.secret{position:absolute;top:0;left:0;width:90px;height:90px;z-index:5}
 .top{display:flex;justify-content:space-between;align-items:center}
-.gear{width:52px;height:52px;border:0;border-radius:16px;background:#1d2f4a;color:#fff;font-size:26px}
 h1{margin:10px 0 4px}.sub{color:#93a5bf;margin-bottom:14px}
 .demo{background:#c92f42;border-radius:12px;text-align:center;padding:10px;letter-spacing:5px;font-weight:bold;margin:14px 0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
@@ -40,8 +40,8 @@ label{display:block;margin:10px 0;color:#c7d3e6}
 .helpbox{background:#7c2d12;border:2px solid #ea580c;border-radius:18px;padding:18px;text-align:center;font-size:22px;font-weight:bold;margin-top:16px}
 </style></head><body>
 <div class="box">
+<div class="secret" id="secret"></div>
 <div class="top">
-<button class="gear" onclick="openGate()">⚙</button>
 <div>TERMINAL</div><div style="color:#4ade80">● ONLINE</div>
 </div>
 <div class="demo">DEMO</div>
@@ -101,7 +101,8 @@ label{display:block;margin:10px 0;color:#c7d3e6}
 </div>
 
 <div id="gateView" class="hidden">
-<h1>Ustawienia</h1><div class="sub" id="gateText">Przyłóż główny brelok</div>
+<h1>👷 Menu pracownika</h1>
+<div class="sub" id="gateText">Przyłóż główny brelok</div>
 <div class="nfc">📶</div>
 <button class="big" onclick="scanBrelok()">Przyłóż brelok (NFC)</button>
 <button class="big gray" onclick="checkBrelok('BRELOK-GLOWNY')">DEMO: główny brelok</button>
@@ -153,6 +154,20 @@ function sErr(){beep(220,.3);beep(185,.35,.15)}
 function sPin(){beep(1175,.12);beep(1175,.12,.18)}
 function sHelp(){beep(1047,.18);beep(1047,.18,.25);beep(1047,.18,.5)}
 
+function speak(text){
+try{
+speechSynthesis.cancel();
+var u=new SpeechSynthesisUtterance(text);
+u.lang="pl-PL";u.rate=0.95;
+var voices=speechSynthesis.getVoices();
+for(var i=0;i<voices.length;i++){
+if(voices[i].lang&&voices[i].lang.indexOf("pl")==0){u.voice=voices[i];break;}
+}
+speechSynthesis.speak(u);
+}catch(e){}
+}
+if(window.speechSynthesis)speechSynthesis.getVoices();
+
 function hideAll(){["startView","helpView","kasaView","termView","pinView","gateView","settingsView"]
 .forEach(function(id){document.getElementById(id).classList.add("hidden")});}
 function showMain(){hideAll();
@@ -164,16 +179,19 @@ document.getElementById("termView").classList.remove("hidden");
 document.getElementById("mKasa").className=mode=="kasa"?"on":"";
 document.getElementById("mTerm").className=mode=="terminal"?"on":"";}
 function setMode(m){sKey();mode=m;localStorage.setItem("mode",m);showMain();}
-function startShopping(){sOk();hideAll();
-document.getElementById("kasaView").classList.remove("hidden");}
+function startShopping(){sOk();
+speak("Dzień dobry! Zeskanuj pierwszy artykuł.");
+hideAll();document.getElementById("kasaView").classList.remove("hidden");}
 
 function callHelp(){
 sHelp();helpOn=true;
+speak("Poczekaj na pomoc. Pracownik już idzie do Ciebie.");
 fetch(HELP,{method:"PUT",body:JSON.stringify({help:true,id:Date.now()})});
 hideAll();document.getElementById("helpView").classList.remove("hidden");
 }
 function cancelHelp(){
 sKey();helpOn=false;
+try{speechSynthesis.cancel();}catch(e){}
 fetch(HELP,{method:"PUT",body:JSON.stringify({help:false})});
 showMain();
 }
@@ -209,6 +227,7 @@ document.getElementById("kasaStatus").textContent="";showMain();}
 function sendPay(){
 if(!cart.length){sErr();alert("Wybierz produkt!");return;}
 sKey();
+speak("Do zapłaty "+(sum()/100).toFixed(2).replace(".",",")+" złotych. Przyłóż kartę do terminala.");
 var needAge=cart.some(function(p){return p.age});
 var data={id:Date.now(),amount:sum(),items:cart,status:"waiting",needAge:needAge};
 myPayId=data.id;
@@ -224,6 +243,7 @@ function cardTap(){
 sCard();
 if(payData&&payData.needAge&&!ageOk){
 ageOk=true;
+speak("Wiek potwierdzony. Teraz przyłóż kartę do zapłaty.");
 document.getElementById("termStatus").textContent="✓ Wiek potwierdzony 18+";
 document.getElementById("termSub").textContent="Teraz przyłóż kartę do zapłaty";
 return;
@@ -233,10 +253,12 @@ approve();
 }
 function approve(){
 sOk();if(navigator.vibrate)navigator.vibrate(150);
+speak("Zapłacono. Dziękujemy za zakupy!");
 document.getElementById("termStatus").textContent="✓ ZAPŁACONO";
 ageOk=false;setStatus("paid");showMain();
 }
 function openPin(){
+speak("Wpisz kod PIN.");
 hideAll();document.getElementById("pinView").classList.remove("hidden");
 enteredPin="";drawPin();sPin();
 document.getElementById("pinAmount").textContent=(payData.amount/100).toFixed(2)+" PLN";
@@ -252,7 +274,8 @@ else if(enteredPin.length<4)enteredPin+=k;
 drawPin();
 if(enteredPin.length==4)setTimeout(function(){
 if(pins.indexOf(enteredPin)!=-1)approve();
-else{sErr();document.getElementById("pinStatus").textContent="✗ Błędny PIN";
+else{sErr();speak("Błędny PIN. Spróbuj ponownie.");
+document.getElementById("pinStatus").textContent="✗ Błędny PIN";
 enteredPin="";drawPin();}
 },250);};
 document.getElementById("pinPad").appendChild(b);});
@@ -263,11 +286,14 @@ var on=h&&h.help;
 if(mode=="terminal"){
 document.getElementById("helpAlert").className=on?"helpbox":"helpbox hidden";
 if(on&&!helpSeen){helpSeen=true;sHelp();
+speak("Uwaga! Klient czeka na pomoc przy kasie.");
 if(navigator.vibrate)navigator.vibrate([200,100,200]);}
 if(!on)helpSeen=false;
 }
 if(mode=="kasa"&&helpOn&&!on){
-helpOn=false;sOk();showMain();
+helpOn=false;sOk();
+speak("Pracownik jest już przy kasie.");
+showMain();
 }
 }).catch(function(){});
 }
@@ -287,7 +313,9 @@ document.getElementById("termCart").innerHTML=d.items.map(function(p){
 return "<div><span>"+p.name+"</span><span>"+(p.price/100).toFixed(2)+"</span></div>"}).join("");
 document.getElementById("demoBtn").className="big";
 document.getElementById("cancelBtn").className="big red";
-if(lastId!=d.id){lastId=d.id;ageOk=false;sPin();scanNFC();}
+if(lastId!=d.id){lastId=d.id;ageOk=false;sPin();scanNFC();
+if(d.needAge)speak("Produkt dla osób pełnoletnich. Przyłóż brelok, aby potwierdzić wiek.");
+else speak("Przyłóż kartę do terminala.");}
 }else{
 document.getElementById("demoBtn").className="big hidden";
 document.getElementById("cancelBtn").className="big red hidden";
@@ -297,6 +325,7 @@ d.status=="paid"?"Zapłacono! Czekam na kasę...":"Czekam na kasę...";
 }}
 if(mode=="kasa"&&d.status=="paid"&&d.id==myPayId){
 myPayId=null;sOk();
+speak("Zapłacono. Dziękujemy za zakupy!");
 cart=[];drawCart();
 document.getElementById("kasaStatus").textContent="";
 showMain();
@@ -306,16 +335,44 @@ setTimeout(function(){
 document.getElementById("startStatus").textContent="";},4000);
 }
 if(mode=="kasa"&&d.status=="cancelled"&&d.id==myPayId){
-myPayId=null;
+myPayId=null;sErr();
+speak("Płatność anulowana.");
 document.getElementById("kasaStatus").textContent="✗ Anulowano na terminalu";}
 }).catch(function(){});
 }
 function scanNFC(){
 if(!("NDEFReader" in window))return;
 try{var r=new NDEFReader();r.scan().then(function(){
-r.onreading=function(){cardTap();};});}catch(e){}
+r.onreading=function(e){
+var id=e.serialNumber||"BRELOK-NFC";
+if(mainBrelok&&id==mainBrelok&&(!payData||payData.status!="waiting")){
+openGate();checkBrelok(id);return;
 }
-function openGate(){sKey();hideAll();
+cardTap();};});}catch(e){}
+}
+function startHiddenNFC(){
+if(!("NDEFReader" in window))return;
+try{var r=new NDEFReader();r.scan().then(function(){
+r.onreading=function(e){
+var id=e.serialNumber||"BRELOK-NFC";
+if(!payData||payData.status!="waiting"){
+if(!mainBrelok||id==mainBrelok){openGate();checkBrelok(id);}
+else{sErr();speak("Ten brelok nie pasuje.");}
+}
+};});}catch(e){}
+}
+document.body.addEventListener("click",function(){startHiddenNFC();},{once:true});
+
+var secretTimer=null;
+var secretEl=document.getElementById("secret");
+function secretStart(){secretTimer=setTimeout(function(){openGate();},3000);}
+function secretEnd(){clearTimeout(secretTimer);}
+secretEl.addEventListener("touchstart",secretStart);
+secretEl.addEventListener("touchend",secretEnd);
+secretEl.addEventListener("mousedown",secretStart);
+secretEl.addEventListener("mouseup",secretEnd);
+
+function openGate(){hideAll();
 document.getElementById("gateView").classList.remove("hidden");
 document.getElementById("gateStatus").textContent="";
 document.getElementById("gateText").textContent=mainBrelok?
@@ -325,10 +382,13 @@ function checkBrelok(id){
 var st=document.getElementById("gateStatus");
 if(!mainBrelok){mainBrelok=id;localStorage.setItem("mainBrelok",id);
 st.textContent="✓ Zapisano jako główny brelok";sOk();
+speak("Menu pracownika.");
 setTimeout(showSettings,700);return;}
 if(id==mainBrelok){st.textContent="✓ Dostęp przyznany";sCard();
+speak("Menu pracownika.");
 setTimeout(showSettings,500);}
-else{st.textContent="✗ Ten brelok nie pasuje";sErr();}}
+else{st.textContent="✗ Ten brelok nie pasuje";sErr();
+speak("Ten brelok nie pasuje.");}}
 function scanBrelok(){
 var st=document.getElementById("gateStatus");
 if(!("NDEFReader" in window)){st.textContent="Brak NFC w przeglądarce. Użyj DEMO.";return;}
@@ -375,7 +435,7 @@ var v=document.getElementById("newPin").value.trim();
 if(!/^\d{4}$/.test(v)){alert("PIN musi mieć 4 cyfry!");return;}
 if(pins.indexOf(v)!=-1){alert("Taki PIN już istnieje!");return;}
 pins.push(v);localStorage.setItem("pins",JSON.stringify(pins));
-renderSettings();sOk();document.getElementById("newPin").value="";}
+renderSettings();sOk();document.getElementById("newPin"document.getElementById("newPin").value="";}
 renderProducts();drawCart();showMain();
 setInterval(poll,1000);poll();
 </script></body></html>

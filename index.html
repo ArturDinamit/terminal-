@@ -7,7 +7,22 @@
 *{box-sizing:border-box;font-family:Arial}
 body{margin:0;background:#050b16;color:#fff;padding:14px}
 .box{max-width:430px;margin:auto;background:linear-gradient(180deg,#12233d,#0a1626);border:1px solid #22385a;border-radius:26px;padding:20px;min-height:92vh;position:relative}
-.secret{position:absolute;top:0;left:0;width:90px;height:90px;z-index:5}
+body.kasa{padding:0}
+body.kasa .box{max-width:100%;width:100vw;min-height:100vh;border-radius:0;border:0;padding:26px 34px}
+body.kasa h1{font-size:44px}
+body.kasa .sub{font-size:22px}
+body.kasa .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+body.kasa .grid button{padding:34px 10px;font-size:24px;border-radius:22px}
+body.kasa .cart{font-size:23px;padding:20px}
+body.kasa .big{padding:26px;font-size:23px;border-radius:20px}
+body.kasa .hello{padding-top:70px}
+body.kasa .hello .hand{font-size:120px}
+body.kasa .hello h1{font-size:72px}
+body.kasa .hello .scan{font-size:34px}
+body.kasa .mode button{padding:18px;font-size:19px}
+body.kasa input{padding:20px;font-size:21px}
+body.kasa .row{font-size:21px;padding:17px}
+.secret{position:absolute;top:0;left:0;width:110px;height:110px;z-index:5}
 .top{display:flex;justify-content:space-between}
 h1{margin:10px 0 4px}.sub{color:#93a5bf;margin-bottom:14px}
 .demo{background:#c92f42;border-radius:12px;text-align:center;padding:10px;letter-spacing:5px;font-weight:bold;margin:14px 0}
@@ -123,6 +138,7 @@ let pins=JSON.parse(localStorage.pins||'["1234"]');
 let cart=[],pin='',payAmount=0,help=false,helpReason='',ageOk=false,paid=false,myId=Math.random()+'',nfcOn=false,workerNfcOn=false;
 const $=id=>document.getElementById(id);
 const money=n=>n.toFixed(2)+' PLN';
+function applyMode(){document.body.className=mode=='kasa'?'kasa':''}
 let client=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
 client.on('connect',()=>{client.subscribe(TOPIC);$('online').textContent='● ONLINE';$('online').style.color='#4ade80'});
 client.on('message',(t,msg)=>{try{let d=JSON.parse(msg.toString());if(d.from==myId)return;
@@ -161,9 +177,10 @@ function save(){localStorage.products=JSON.stringify(products);localStorage.pins
 function beep(f){f=f||880;try{let a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start();o.stop(a.currentTime+.15)}catch(e){}}
 function say(t){try{speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang='pl-PL';u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
 function hideAll(){['startView','helpView','kasaView','termView','doneView','pinView','gateView','settingsView'].forEach(id=>$(id).classList.add('hidden'))}
-function showMain(){hideAll();$('mKasa').className=mode=='kasa'?'on':'';$('mTerm').className=mode=='terminal'?'on':'';if(mode=='kasa')$('startView').classList.remove('hidden');else $('termView').classList.remove('hidden');draw()}
-function setMode(m){mode=m;localStorage.mode=m;beep();showMain()}
-function startShopping(){ageOk=false;hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='';say('Dzień dobry');draw()}
+function showMain(){applyMode();hideAll();$('mKasa').className=mode=='kasa'?'on':'';$('mTerm').className=mode=='terminal'?'on':'';if(mode=='kasa')$('startView').classList.remove('hidden');else $('termView').classList.remove('hidden');draw()}
+function setMode(m){mode=m;localStorage.mode=m;applyMode();beep();showMain()}
+function startShopping(){ageOk=false;try{if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}
+hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='';say('Dzień dobry');draw()}
 function total(){return cart.reduce((s,p)=>s+p.price+(p.kaucja?.5:0),0)}
 function draw(){
 $('grid').innerHTML=products.map((p,i)=>`<button onclick="add(${i})"><b>${p.name}</b><span>${money(p.price)}</span>${p.age?'<span class="age"> 18+</span>':''}${p.kaucja?'<br>+kaucja 0.50':''}</button>`).join('');
@@ -218,8 +235,8 @@ async function scanBrelok(){if(!('NDEFReader'in window)){$('gateStatus').textCon
 function resetBrelok(){localStorage.removeItem('brelok');hideAll();$('gateView').classList.remove('hidden');$('gateText').textContent='Przyłóż NOWY główny brelok do terminala'}
 function closeSettings(){send({type:'closesettings'});showMain()}
 function addProduct(){let n=$('prodName').value.trim(),p=parseFloat($('prodPrice').value.replace(',','.'));if(!n||!p)return;products.push({name:n,price:p,age:$('prodAge').checked,kaucja:$('prodKaucja').checked});$('prodName').value='';$('prodPrice').value='';save();draw()}
-function delProduct(i){products.splice(i,1);save();draw()}
+function delProduct(i){products.sfunction delProduct(i){products.splice(i,1);save();draw()}
 function addPin(){let p=$('newPin').value.trim();if(p.length==4){pins.push(p);$('newPin').value='';save();draw()}}
 function delPin(i){pins.splice(i,1);save();draw()}
-showMain();
+applyMode();showMain();
 </script></body></html>

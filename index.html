@@ -68,6 +68,7 @@ label{display:block;margin:10px 0}
 <div class="nfc" id="nfcIcon">💤</div>
 <div class="amount" id="termAmount">0.00 PLN</div>
 <div class="cart" id="termCart">Brak płatności</div>
+<button class="big green hidden" id="nfcBtn" onclick="scanCard()">📶 PRZYŁÓŻ KARTĘ / BRELOK NFC</button>
 <button class="big hidden" id="demoBtn" onclick="cardTap()">DEMO: PRZYŁÓŻ KARTĘ 💳</button>
 <button class="big red hidden" id="cancelBtn" onclick="setStatus('cancelled')">ANULUJ</button>
 <div class="ok" id="termStatus"></div></div>
@@ -103,18 +104,27 @@ let TOPIC='kasa/artur/739281';
 let mode=localStorage.mode||'kasa';
 let products=JSON.parse(localStorage.products||'null')||[{name:'Chleb',price:5.99},{name:'Mleko',price:4.49},{name:'Cola',price:6.99,kaucja:true},{name:'Piwo',price:4.99,age:true,kaucja:true}];
 let pins=JSON.parse(localStorage.pins||'["1234"]');
-let cart=[],pin='',payAmount=0,help=false,paid=false,myId=Math.random()+'';
+let cart=[],pin='',payAmount=0,help=false,paid=false,myId=Math.random()+'',nfcOn=false;
 const $=id=>document.getElementById(id);
 const money=n=>n.toFixed(2)+' PLN';
 let client=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
 client.on('connect',()=>{client.subscribe(TOPIC);$('online').textContent='● ONLINE';$('online').style.color='#4ade80'});
 client.on('message',(t,msg)=>{try{let d=JSON.parse(msg.toString());if(d.from==myId)return;
-if(d.type=='pay'){payAmount=d.amount;cart=d.cart;paid=false;$('nfcIcon').textContent='📶';$('termSub').textContent='Przyłóż kartę';beep(660);say('Proszę przyłożyć kartę');draw()}
+if(d.type=='pay'){payAmount=d.amount;cart=d.cart;paid=false;$('nfcIcon').textContent='📶';$('termSub').textContent='Przyłóż kartę / brelok NFC';beep(660);say('Proszę przyłożyć kartę');draw();scanCard()}
 if(d.type=='help'){help=d.on;if(help)beep(440);draw()}
 if(d.type=='done'){$('kasaStatus').textContent='✓ Zapłacono';beep(1320);say('Zapłacono');cart=[];draw()}
 if(d.type=='cancel'){$('kasaStatus').textContent='❌ Anulowano na terminalu';beep(330)}
 }catch(e){}});
 function send(d){d.from=myId;client.publish(TOPIC,JSON.stringify(d))}
+async function scanCard(){
+if(!payAmount||paid)return;
+if(!('NDEFReader'in window)){$('termStatus').textContent='NFC działa tylko w Chrome na Androidzie';return}
+if(nfcOn)return;
+try{let r=new NDEFReader();await r.scan();nfcOn=true;
+$('termStatus').textContent='📶 Czekam na kartę / brelok...';
+r.onreading=()=>{if(payAmount&&!paid){nfcOn=false;cardTap()}};
+r.onreadingerror=()=>{$('termStatus').textContent='Nie udało się odczytać, przyłóż jeszcze raz'};
+}catch(e){$('termStatus').textContent='Włącz NFC w telefonie i naciśnij zielony przycisk'}}
 function save(){localStorage.products=JSON.stringify(products);localStorage.pins=JSON.stringify(pins)}
 function beep(f){f=f||880;try{let a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start();o.stop(a.currentTime+.15)}catch(e){}}
 function say(t){try{let u=new SpeechSynthesisUtterance(t);u.lang='pl-PL';speechSynthesis.speak(u)}catch(e){}}
@@ -128,6 +138,7 @@ $('grid').innerHTML=products.map((p,i)=>`<button onclick="add(${i})"><b>${p.name
 $('cart').innerHTML=cart.length?cart.map(p=>`<div><span>${p.name}${p.kaucja?' +kaucja':''}</span><span>${money(p.price+(p.kaucja?.5:0))}</span></div>`).join('')+`<div class="total"><span>RAZEM</span><span>${money(total())}</span></div>`:'Koszyk pusty';
 $('termAmount').textContent=money(payAmount);
 $('termCart').innerHTML=payAmount?cart.map(p=>`<div><span>${p.name}</span><span>${money(p.price+(p.kaucja?.5:0))}</span></div>`).join(''):'Brak płatności';
+$('nfcBtn').classList.toggle('hidden',!payAmount||paid);
 $('demoBtn').classList.toggle('hidden',!payAmount||paid);
 $('cancelBtn').classList.toggle('hidden',!payAmount||paid);
 $('helpAlert').classList.toggle('hidden',!help);

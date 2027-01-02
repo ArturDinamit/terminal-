@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Kasa</title><style>
 *{box-sizing:border-box;font-family:Arial}body{margin:0;background:#050b16;color:#fff;padding:14px}
-.box{max-width:430px;margin:auto;background:#0d1d33;border-radius:26px;padding:20px;min-height:92vh;position:relative}
+.box{max-width:430px;margin:auto;background:#0d1d33;border-radius:26px;padding:20px;min-height:92vh;position:relative;overflow:hidden}
 body.kasa{padding:0}body.kasa .box{max-width:100%;min-height:100vh;border-radius:0;padding:26px 34px}
 body.kasa h1{font-size:44px}body.kasa .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 body.kasa .grid button{padding:34px;font-size:24px}body.kasa .big{padding:26px;font-size:23px}
@@ -25,51 +25,46 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 .pad button{padding:20px 0;font-size:23px;border:0;border-radius:16px;background:#1a2c47;color:#fff}
 .hello{text-align:center;padding:40px 8px 10px}.hand{font-size:76px}.scan{font-size:23px;color:#c7d3e6;line-height:1.4}
 .helpbox,.agebox{background:#7c2d12;border:3px solid #ea580c;border-radius:20px;padding:20px;text-align:center;font-size:22px;font-weight:bold;margin-top:16px}
-.check{width:150px;height:150px;margin:40px auto 10px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:95px}
-.thanks{font-size:34px;font-weight:bold;text-align:center}.big18{font-size:64px;color:#ffb020}
+.check{width:170px;height:170px;margin:50px auto 15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4ade80,#16a34a 65%);display:flex;align-items:center;justify-content:center;font-size:110px;animation:pop .7s cubic-bezier(.2,1.6,.4,1),ring 1.4s .7s ease-out infinite}
+@keyframes pop{0%{transform:scale(0) rotate(-40deg)}60%{transform:scale(1.25) rotate(8deg)}100%{transform:scale(1)}}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}100%{box-shadow:0 0 0 45px rgba(74,222,128,0)}}
+.tick{animation:tick .6s .35s both}@keyframes tick{from{transform:scale(0) rotate(-90deg);opacity:0}to{transform:scale(1);opacity:1}}
+.confetti{position:relative;height:0}.confetti i{position:absolute;left:50%;top:-40px;width:12px;height:18px;border-radius:3px;animation:fall 1.8s ease-out both}
+@keyframes fall{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--x),320px) rotate(720deg);opacity:0}}
+.thanks{font-size:34px;font-weight:bold;text-align:center;animation:pop .6s .5s both}.big18{font-size:64px;color:#ffb020}
 .phoneNum{font-size:42px;text-align:center;letter-spacing:3px;min-height:55px;margin:18px 0}label{display:block;margin:10px 0}
 </style></head><body><div class="box"><div class="secret" id="secret"></div>
 <div class="top"><div>TERMINAL</div><div id="online">● ŁĄCZENIE...</div></div><div class="demo">DEMO</div>
 <div class="mode"><button id="mKasa" onclick="setMode('kasa')">🛒 KASA</button>
 <button id="mTerm" onclick="setMode('terminal')">💳 TERMINAL</button></div>
-
 <div id="lockView" class="hidden"><div class="hello"><div class="hand">🔒</div><h1>Kasa zablokowana</h1></div>
-<input id="lockLogin" placeholder="Login">
-<input id="lockCode" inputmode="numeric" maxlength="6" placeholder="Kod, 6 cyfr">
+<input id="lockLogin" placeholder="Login"><input id="lockCode" inputmode="numeric" maxlength="6" placeholder="Kod, 6 cyfr">
 <button class="big green" onclick="unlockKasa()">🔓 ODBLOKUJ</button><div class="ok" id="lockStatus"></div></div>
-
 <div id="startView" class="hidden"><div class="hello"><div class="hand">👋</div><h1>Dzień dobry!</h1>
 <div class="scan">Zeskanuj pierwszy artykuł<br>aby rozpocząć zakupy</div></div>
 <button class="big green" onclick="startShopping()">🛒 ROZPOCZNIJ ZAKUPY</button><div class="ok" id="startStatus"></div></div>
-
 <div id="helpView" class="hidden"><div class="hello"><div class="hand">🔞</div><h1>Poczekaj na pomoc</h1>
 <div class="scan">Produkt 18+. Pracownik musi potwierdzić Twój wiek.</div></div>
 <div class="agebox"><div class="big18">18+</div>Produkt tylko dla pełnoletnich</div></div>
-
 <div id="kasaView" class="hidden"><h1 id="kasaTitle">Kategorie</h1>
 <button class="big gray hidden" id="backCat" onclick="curCat=null;draw()">← Kategorie</button>
 <div class="grid" id="grid"></div><div class="cart" id="cart"></div>
 <button class="big" onclick="sendPay()">ZAPŁAĆ</button><div class="ok" id="kasaStatus"></div></div>
-
 <div id="loyalView" class="hidden"><div class="hello"><div class="hand">💳</div><h1>Czy masz kartę stałego klienta?</h1></div>
 <button class="big green" onclick="loyalYes()">TAK</button><button class="big gray" onclick="doPay(0)">NIE</button></div>
-
 <div id="phoneView" class="hidden"><div class="hello"><div class="hand">📱</div><h1>Podaj numer telefonu</h1></div>
 <div class="phoneNum" id="phoneNum"></div><div class="pad" id="phonePad"></div>
 <button class="big green" onclick="checkPhone()">ZATWIERDŹ</button>
 <button class="big gray" onclick="doPay(0)">BEZ KARTY</button><div class="ok" id="phoneStatus"></div></div>
-
 <div id="methodView" class="hidden"><div class="hello"><div class="hand">💰</div><h1>Wybierz formę płatności</h1>
 <div class="amount" id="methodAmount"></div></div>
 <button class="big blik" onclick="chooseBlik()">📱 BLIK</button>
 <button class="big green" onclick="chooseCard()">💳 KARTA</button>
 <button class="big gray" onclick="show('kasaView')">← WRÓĆ</button></div>
-
 <div id="blikView" class="hidden"><div class="hello"><div class="hand">📱</div><h1>Podaj kod BLIK</h1>
 <div class="amount" id="blikAmount"></div></div><div class="phoneNum" id="blikNum"></div><div class="pad" id="blikPad"></div>
 <button class="big blik" onclick="checkBlik()">ZAPŁAĆ BLIKIEM</button>
 <button class="big red" onclick="cancelPay()">ANULUJ</button><div class="ok" id="blikStatus"></div></div>
-
 <div id="termView" class="hidden"><h1>Terminal</h1><div>Czekam na kasę...</div>
 <div id="helpAlert" class="helpbox hidden">🔞 KLIENT CZEKA NA POTWIERDZENIE WIEKU 18+!
 <div style="font-size:54px">📶</div><div id="brelokStatus">Przyłóż główny brelok</div>
@@ -80,18 +75,15 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="big green hidden" id="nfcBtn" onclick="scanCard()">📶 PRZYŁÓŻ KARTĘ NFC</button>
 <button class="big hidden" id="demoBtn" onclick="cardTap()">DEMO: PRZYŁÓŻ KARTĘ 💳</button>
 <button class="big red hidden" id="cancelBtn" onclick="cancelPay()">ANULUJ</button><div class="ok" id="termStatus"></div></div>
-
-<div id="doneView" class="hidden"><div class="check">✓</div><div class="thanks">Dziękuję!</div>
+<div id="doneView" class="hidden"><div class="confetti" id="confetti"></div>
+<div class="check"><span class="tick">✓</span></div><div class="thanks">Dziękuję!</div>
 <div class="scan" style="text-align:center">Zapraszam ponownie 😊</div><div class="amount" id="doneAmount"></div></div>
-
 <div id="pinView" class="hidden"><h1 style="text-align:center">🔒 Wpisz PIN</h1>
 <div class="amount" id="pinAmount"></div><div class="phoneNum" id="pinDots"></div>
 <div class="pad" id="pinPad"></div><div class="ok" id="pinStatus"></div></div>
-
 <div id="gateView" class="hidden"><h1>👷 Menu pracownika</h1><div>Przyłóż główny brelok</div><div class="nfc">📶</div>
 <button class="big" onclick="scanBrelok()">Przyłóż brelok (NFC)</button>
 <button class="big gray" onclick="showMain()">← Wróć</button><div class="ok" id="gateStatus"></div></div>
-
 <div id="settingsView" class="hidden"><h1>👷 Menu pracownika</h1>
 <button class="big red" onclick="lockKasa()">🔒 ZABLOKUJ KASĘ</button>
 <button class="big red" onclick="clearCart()">🧹 WYCZYŚĆ KOSZYK</button><div class="ok" id="settingsStatus"></div>
@@ -198,7 +190,7 @@ r.onreading=()=>{if(pay&&!paid&&!help){nfcOn=false;cardTap()}}}catch(e){$('termS
 async function scanWorker(){if(workOn)return;if(!localStorage.brelok)return $('brelokStatus').textContent='❌ Ustaw główny brelok: 5x lewy górny róg';
 try{let r=new NDEFReader();await r.scan();workOn=true;$('brelokStatus').textContent='📶 Przyłóż główny brelok';
 r.onreading=e=>{if(!help)return;if(e.serialNumber==localStorage.brelok){workOn=false;help=false;send({type:'help',on:false});send({type:'ageok'});draw()}
-else{$('brelokStatus').textContent='❌ To nie jest główny brelok';say('To nie jest główny brelok')}}}catch(e){$('brelokStatus').textContent='❌ Włącz NFC'}}
+else{$('brelokStatus').textContent='❌ To nie jest główny brelok')}}}catch(e){$('brelokStatus').textContent='❌ Włącz NFC'}}
 function denyAge(){help=false;send({type:'help',on:false});send({type:'agedeny'});draw()}
 function cardTap(){if(pay>100){pin='';show('pinView');$('pinAmount').textContent=money(pay);drawPin()}else finishPay()}
 function drawPin(){$('pinDots').textContent='●'.repeat(pin.length)+'○'.repeat(4-pin.length)}
@@ -225,5 +217,6 @@ if(n&&p){products.push({name:n,price:p,cat:c,age:$('prodAge').checked,kaucja:$('
 function addBlik(){let p=$('newBlik').value.replace(/\D/g,'');if(p.length==6){bliks.push(p);save();draw()}}
 function addPhone(){let p=$('newPhone').value.replace(/\D/g,'');if(p){phones.push(p);save();draw()}}
 function addPin(){let p=$('newPin').value.trim();if(p.length==4){pins.push(p);save();draw()}}
+$('confetti').innerHTML=Array.from({length:40},(_,i)=>`<i style="--x:${(Math.random()*420-210)|0}px;background:${['#4ade80','#facc15','#38bdf8','#f472b6','#fff'][i%5]};animation-delay:${Math.random()*.4}s"></i>`).join('');
 showMain();
 </script></body></html>

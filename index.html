@@ -50,7 +50,6 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <div id="kasaView" class="hidden"><h1>Kasa</h1><div class="sub">Wybierz produkty</div>
 <div class="grid" id="grid"></div><div class="cart" id="cart"></div>
 <button class="big" onclick="sendPay()">ZAPŁAĆ → TERMINAL</button>
-<button class="big gray" onclick="clearCart()">WYCZYŚĆ</button>
 <div class="ok" id="kasaStatus"></div></div>
 <div id="termView" class="hidden"><h1>Terminal</h1><div class="sub">Czekam na kasę...</div>
 <div id="helpAlert" class="helpbox hidden">🔞 KLIENT CZEKA NA POTWIERDZENIE WIEKU 18+!
@@ -75,6 +74,8 @@ input{width:100%;padding:15px;border-radius:14px;border:1px solid #22385a;backgr
 <button class="big gray" onclick="showMain()">← Wróć</button>
 <div class="ok" id="gateStatus"></div></div>
 <div id="settingsView" class="hidden"><h1>👷 Menu pracownika</h1>
+<button class="big red" onclick="clearCart()">🧹 WYCZYŚĆ KOSZYK</button>
+<div class="ok" id="settingsStatus"></div>
 <h3>🛒 Produkty</h3><div id="productList"></div>
 <input id="prodName" placeholder="Nazwa, np. Cola">
 <input id="prodPrice" inputmode="decimal" placeholder="Cena, np. 4.99">
@@ -99,6 +100,7 @@ if(d.type=='pay'){pay=d.amount;cart=d.cart;paid=false;$('nfcIcon').textContent='
 if(d.type=='help'){help=d.on;if(help&&mode=='terminal')say('Klient czeka na potwierdzenie wieku');draw()}
 if(d.type=='ageok'){ageOk=true;help=false;hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='✓ Wiek potwierdzony';say('Dziękuję, możesz kontynuować');draw()}
 if(d.type=='agedeny'){help=false;ageOk=false;cart=cart.filter(p=>!p.age);hideAll();$('kasaView').classList.remove('hidden');$('kasaStatus').textContent='❌ Pracownik nie potwierdził wieku. Produkt 18+ usunięty';beep(220);say('Pracownik nie potwierdził wieku. Produkt usunięty');draw()}
+if(d.type=='clearcart'){cart=[];pay=0;ageOk=false;help=false;$('nfcIcon').textContent='💤';draw()}
 if(d.type=='opensettings'&&mode=='kasa'){hideAll();$('settingsView').classList.remove('hidden');say('Menu pracownika');draw()}
 if(d.type=='closesettings'&&mode=='kasa')showMain();
 if(d.type=='syncdata'){products=d.products;pins=d.pins;saveLocal();draw()}
@@ -127,7 +129,8 @@ $('productList').innerHTML=products.map((p,i)=>`<div class="row"><span>${p.name}
 $('pinList').innerHTML=pins.map((p,i)=>`<div class="row"><span>PIN ${p}</span><button onclick="pins.splice(${i},1);save();draw()">Usuń</button></div>`).join('')}
 function add(i){let p=products[i];cart.push(p);beep(1200);draw();
 if(p.age&&!ageOk){help=true;send({type:'help',on:true});hideAll();$('helpView').classList.remove('hidden');say('Poczekaj na pomoc')}}
-function clearCart(){cart=[];pay=0;ageOk=false;draw()}
+function clearCart(){cart=[];pay=0;ageOk=false;help=false;send({type:'clearcart'});send({type:'help',on:false});
+$('settingsStatus').textContent='✓ Koszyk wyczyszczony';beep(660);draw()}
 function sendPay(){if(!cart.length)return $('kasaStatus').textContent='Koszyk jest pusty';
 if(cart.some(p=>p.age)&&!ageOk)return $('kasaStatus').textContent='🔞 Poczekaj na pracownika';
 pay=total();paid=false;$('kasaStatus').textContent='⏳ Czekam na terminal: '+money(pay);

@@ -40,7 +40,7 @@ label{display:block;margin:10px 0}
 .checkwrap{text-align:center;padding:30px 8px}
 .check{width:150px;height:150px;margin:auto;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:95px;color:#fff;animation:pop .6s ease,glow 1.2s ease .6s infinite alternate}
 @keyframes pop{0%{transform:scale(0) rotate(-30deg);opacity:0}70%{transform:scale(1.2) rotate(5deg)}100%{transform:scale(1) rotate(0);opacity:1}}
-@keyframes glow{from{box-shadow:0 0 0 0 rgba(74,222,128,.0)}to{box-shadow:0 0 45px 12px rgba(74,222,128,.55)}}
+@keyframes glow{from{box-shadow:0 0 0 0 rgba(74,222,128,0)}to{box-shadow:0 0 45px 12px rgba(74,222,128,.55)}}
 .thanks{font-size:34px;font-weight:bold;margin-top:24px}
 .thanks2{font-size:23px;color:#c7d3e6;margin-top:8px}
 </style></head><body>
@@ -122,9 +122,9 @@ const money=n=>n.toFixed(2)+' PLN';
 let client=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
 client.on('connect',()=>{client.subscribe(TOPIC);$('online').textContent='● ONLINE';$('online').style.color='#4ade80'});
 client.on('message',(t,msg)=>{try{let d=JSON.parse(msg.toString());if(d.from==myId)return;
-if(d.type=='pay'){payAmount=d.amount;cart=d.cart;paid=false;$('nfcIcon').textContent='📶';$('termSub').textContent='Przyłóż kartę / brelok NFC';beep(660);say('Proszę przyłożyć kartę');draw();scanCard()}
+if(d.type=='pay'){payAmount=d.amount;cart=d.cart;paid=false;$('nfcIcon').textContent='📶';$('termSub').textContent='Przyłóż kartę / brelok NFC';beep(660);if(mode=='terminal')say('Proszę przyłożyć kartę');draw();scanCard()}
 if(d.type=='help'){help=d.on;if(help)beep(440);draw()}
-if(d.type=='done'){cart=[];payAmount=0;beep(1320);say('Dziękuję, zapraszam ponownie');showMain();$('startStatus').textContent='✓ Zapłacono. Dziękuję!';setTimeout(()=>$('startStatus').textContent='',4000)}
+if(d.type=='done'){cart=[];payAmount=0;beep(1320);showMain();$('startStatus').textContent='✓ Zapłacono. Dziękuję!';setTimeout(()=>$('startStatus').textContent='',4000)}
 if(d.type=='cancel'){$('kasaStatus').textContent='❌ Anulowano na terminalu';beep(330)}
 }catch(e){}});
 function send(d){d.from=myId;client.publish(TOPIC,JSON.stringify(d))}
@@ -164,7 +164,7 @@ function cardTap(){if(payAmount>100){pin='';hideAll();$('pinView').classList.rem
 function drawPin(){$('pinDots').textContent='●'.repeat(pin.length)+'○'.repeat(4-pin.length)}
 function pressPin(n){if(n=='C')pin='';else if(pin.length<4)pin+=n;beep(1000);drawPin();if(pin.length==4)setTimeout(()=>{if(pins.includes(pin))finishPay();else{$('pinStatus').textContent='Błędny PIN';pin='';drawPin()}},250)}
 $('pinPad').innerHTML=[1,2,3,4,5,6,7,8,9,'C',0,''].map(n=>n===''?'<span></span>':`<button onclick="pressPin('${n}')">${n}</button>`).join('');
-function finishPay(){paid=true;hideAll();$('doneView').classList.remove('hidden');$('doneAmount').textContent=money(payAmount);beep(1320);setTimeout(()=>beep(1560),180);say('Dziękuję, zapraszam ponownie');send({type:'done'});draw();
+function finishPay(){paid=true;hideAll();$('doneView').classList.remove('hidden');$('doneAmount').textContent=money(payAmount);beep(1320);setTimeout(()=>beep(1560),180);if(mode=='terminal')say('Dziękuję, zapraszam ponownie');send({type:'done'});draw();
 setTimeout(()=>{cart=[];payAmount=0;paid=false;$('termStatus').textContent='';$('nfcIcon').textContent='💤';$('termSub').textContent='Czekam na kasę...';showMain()},4500)}
 function setStatus(s){if(s=='cancelled'){payAmount=0;$('termStatus').textContent='Anulowano';send({type:'cancel'});draw()}}
 function callHelp(){help=true;send({type:'help',on:true});hideAll();$('helpView').classList.remove('hidden');beep(440);say('Pracownik już idzie')}
